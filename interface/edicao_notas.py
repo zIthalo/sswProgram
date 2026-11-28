@@ -10,6 +10,7 @@ from nucleo import comprovante
 from nucleo import database as db
 from nucleo import dateutils
 from nucleo import occorrencias as occ
+from nucleo import tratativas_rapidas
 from interface.dialogs import editar_campo_texto, fluxo_marcar_resolvido, pedir_opcao, pedir_texto_atualizacao
 from interface.nota_block import formatar_notas_para_copia
 
@@ -50,6 +51,26 @@ class EdicaoNotasMixin:
     # ------------------------------------------------------------------
     # Acoes do menu de contexto de cada nota
     # ------------------------------------------------------------------
+    def inserir_atualizacao_nota(self, nota_id, parent=None):
+        """Nova atualizacao (tratativa) numa nota, como o Enter na lista principal: aceita os
+        atalhos E/W/S/R e mostra a linha no cartao da nota, se ele estiver na tela."""
+        nota = db.obter_nota(nota_id)
+        if nota is None:
+            return False
+        texto = pedir_texto_atualizacao(
+            parent or self, "Nova atualização",
+            "Descreva a atualização da tratativa para a NF %s:\n(atalhos: E = e-mail, W = WhatsApp, "
+            "S = informações em sistema, R = mercadoria em rota de entrega hoje)" % nota["nf_numero"])
+        if not texto or not texto.strip():
+            return False
+        texto = tratativas_rapidas.expandir_atalho(texto.strip()).upper()
+        timestamp = db.adicionar_tratativa(nota_id, texto)
+        bloco = self.blocos.get(nota_id)
+        if bloco is not None:
+            bloco._adicionar_linha_tratativa(timestamp, texto)
+        self.mostrar_mensagem_flutuante("Atualização registrada!")
+        return True
+
     def marcar_como_resolvido(self, nota_id):
         nota = db.obter_nota(nota_id)
         if nota is None:

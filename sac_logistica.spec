@@ -5,7 +5,7 @@ a = Analysis(
     ['sac_logistica.py'],
     pathex=[],
     binaries=[],
-    datas=[('recursos/icone.ico', 'recursos')],
+    datas=[],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
@@ -35,5 +35,4 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=['recursos\\icone.ico'],
 )

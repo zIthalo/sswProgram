@@ -4,7 +4,10 @@ Regras de janelas secundarias da aplicacao:
   * abrem SEMPRE na frente da janela que as abriu (e da janela principal);
   * cada tipo de janela so pode estar aberto uma vez - pedir de novo apenas
     traz a janela existente para a frente;
-  * a janela principal lembra posicao/tamanho ao fechar (ver nucleo/posicao_janela.py).
+  * a janela principal lembra posicao/tamanho ao fechar (ver nucleo/posicao_janela.py);
+  * ESC fecha qualquer janela extra (ver _esc_fecha_janela);
+  * janelas com posicao propria (ex.: Clientes e CNPJ) lembram onde o usuario as deixou e
+    sempre cabem inteiras na area visivel do monitor (ver lembrar_geometria).
 """
 
 import tkinter as tk
@@ -85,6 +88,8 @@ class JanelasMixin:
         except tk.TclError:
             existe = False
         if existe:
+            if getattr(atual, "posicao_propria", False):
+                self._garantir_visivel(atual)
             self._trazer_para_frente(atual)
             return True
         self._janelas_unicas.pop(chave, None)
@@ -106,7 +111,10 @@ class JanelasMixin:
         alvo = pai or self
 
         def mostrar():
-            self._posicionar_sobre(janela, alvo)
+            if getattr(janela, "posicao_propria", False):
+                self._garantir_visivel(janela)      # ja tem posicao propria: so confere se cabe na tela
+            else:
+                self._posicionar_sobre(janela, alvo)
             self._trazer_para_frente(janela)
         janela.after_idle(mostrar)
         return janela
@@ -116,6 +124,95 @@ class JanelasMixin:
         if self._reapresentar_janela(chave):
             return self._janelas_unicas[chave]
         return self._registrar_janela(chave, criar())
+
+    # ------------------------------------------------------------------
+    # ESC fecha as janelas extras
+    # ------------------------------------------------------------------
+    def _configurar_esc_fecha_janelas(self):
+        self.bind_all("<Escape>", self._esc_fecha_janela, add="+")
+
+    def _esc_fecha_janela(self, event):
+        """ESC em qualquer janela extra a fecha. Campos que usam ESC para outra coisa (editar
+        celula, lista suspensa) tratam o evento antes e este nao chega a rodar. A janela
+        principal nunca fecha por ESC. Uma janela pode desligar isto com esc_fecha = False."""
+        try:
+            topo = event.widget.winfo_toplevel()
+            if topo is self or topo.winfo_class() != "Toplevel" or str(topo).endswith("popdown"):
+                return None
+            if getattr(topo, "esc_fecha", True) is False:
+                return None
+            comando = topo.protocol("WM_DELETE_WINDOW")   # respeita o fechamento proprio da janela
+            if comando:
+                topo.tk.call(comando)
+            else:
+                topo.destroy()
+        except (AttributeError, KeyError, tk.TclError):
+            return None
+        return "break"
+
+    # ------------------------------------------------------------------
+    # Janelas com posicao propria (lembrada) e sempre inteiras na tela
+    # ------------------------------------------------------------------
+    def _area_visivel(self, x, y):
+        vx, vy = self.winfo_vrootx(), self.winfo_vrooty()
+        vw, vh = self.winfo_vrootwidth(), self.winfo_vrootheight()
+        return posicao_janela.area_util_do_monitor(x, y, (vx, vy, vx + vw, vy + vh - 40))
+
+    def lembrar_geometria(self, janela, nome, padrao=(1020, 640), minimo=(640, 460)):
+        """Define tamanho/posicao da janela: a ultima usada pelo usuario (arquivo
+        janelas_secundarias.json) ou, na primeira vez, `padrao` centralizada sobre a janela
+        principal. Em qualquer caso a janela e ENCAIXADA na area util do monitor, para nenhum
+        botao ficar fora da tela, e a posicao e gravada ao fechar."""
+        janela.posicao_propria = True
+        janela._geom_nome = nome
+        salvo = posicao_janela.carregar_secundaria(nome)
+        if salvo:
+            larg, alt, x, y = salvo
+        else:
+            larg, alt = padrao
+            x = self.winfo_rootx() + (self.winfo_width() - larg) // 2
+            y = self.winfo_rooty() + (self.winfo_height() - alt) // 2
+        larg, alt, x, y = posicao_janela.encaixar_na_area(
+            larg, alt, x, y, self._area_visivel(x + larg // 2, y + 40), *minimo)
+        janela.geometry(posicao_janela.formatar_geometria(larg, alt, x, y))
+        janela.minsize(min(minimo[0], larg), min(minimo[1], alt))
+        janela._geom_normal = (larg, alt, x, y)
+
+        def ao_mudar(event, janela=janela):
+            if event.widget is not janela:
+                return
+            try:
+                if janela.state() != "normal":
+                    return
+                atual = posicao_janela.interpretar_geometria(janela.geometry())
+            except tk.TclError:
+                return
+            if atual:
+                janela._geom_normal = atual
+
+        def ao_destruir(event, janela=janela, nome=nome):
+            if event.widget is janela:
+                posicao_janela.salvar_secundaria(nome, *janela._geom_normal)
+
+        janela.bind("<Configure>", ao_mudar, add="+")
+        janela.bind("<Destroy>", ao_destruir, add="+")
+
+    def _garantir_visivel(self, janela):
+        """Reencaixa na area do monitor uma janela que ficou (parcialmente) fora da tela."""
+        try:
+            if janela.state() != "normal":
+                return
+            janela.update_idletasks()
+            atual = posicao_janela.interpretar_geometria(janela.geometry())
+            if not atual:
+                return
+            larg, alt, x, y = atual
+            area = self._area_visivel(x + larg // 2, y + 40)
+            novo = posicao_janela.encaixar_na_area(larg, alt, x, y, area, 1, 1)
+            if novo != atual:
+                janela.geometry(posicao_janela.formatar_geometria(*novo))
+        except tk.TclError:
+            pass
 
     # ------------------------------------------------------------------
     # Posicao da janela principal

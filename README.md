@@ -23,6 +23,39 @@ Na primeira execução, o sistema cria automaticamente o arquivo `sac_logistica.
 (SQLite) na mesma pasta do programa, já com as categorias oficiais de ocorrência
 e sem empresas parceiras (cadastre as suas em **Cadastros → Empresas parceiras**).
 
+## Análise de Desempenho Logístico (menu "Análise de desempenho")
+
+Módulo para analisar o desempenho de clientes e destinos a partir de relatórios do SSW, relacionando
+os números com as ocorrências e tratativas do SAC. Ele só cria tabelas **novas** no banco (com backup
+automático antes, na primeira vez que é aberto) e **nunca altera** notas, tratativas ou histórico.
+
+**Como usar**
+1. Abra **Análise de desempenho** e clique em **Importar relatórios SSW**.
+2. Escolha um ou mais arquivos: **SSW 106** (Performance de entregas) e/ou **SSW 102** (Mercadorias não
+   entregues), em `.sswweb` ou `.csv`. O sistema reconhece o tipo sozinho, mostra um resumo e só importa
+   depois de você confirmar.
+3. Navegue pelas telas: Visão geral, Clientes, Cidades, Causas e evidências, Ações corretivas e Relatórios.
+
+**Regras de segurança dos dados**
+- O mesmo arquivo nunca é importado duas vezes. Um arquivo diferente para o mesmo cliente e período pede
+  a sua decisão; se você substituir, a importação antiga **continua guardada**, só deixa de contar.
+- Períodos que se cruzam são mantidos, com aviso. Percentuais **nunca são somados**: ao reunir períodos,
+  o sistema soma as quantidades e recalcula (performance = no prazo / (entregues - atraso do cliente)).
+- Cada importação guarda arquivo, tipo, cliente, período, data/hora, usuário e quantos registros foram
+  lidos, importados e ignorados. Cada arquivo SSW 102 é uma "foto" preservada para acompanhar mudanças.
+- A causa do atraso é uma **sugestão** com grau de confiança: *Comprovado* (pendência registrada no SSW),
+  *Provável* (indício em ocorrência ou tratativa) ou *Sem evidência suficiente*. Você pode corrigir;
+  a classificação original, a nova, a justificativa, a data e o usuário ficam guardados.
+- Os PDFs (individual e consolidado) têm relatório executivo + anexo técnico e ficam na pasta
+  `relatorios_pdf`, ao lado do banco. O visual e os textos vêm de um modelo versionado no banco
+  (`analise_modelos_relatorio`), sem depender de mudar o código.
+
+**Limitações conhecidas**
+- Indicadores do SSW 106 são do conjunto de CT-es do cliente; o relatório avisa que não provam o atraso
+  de um CT-e isolado.
+- O nome da cidade do SSW 102 precisa coincidir com o do SSW 106 para cruzar os dois.
+- Não há sincronização entre usuários: cada computador usa o seu próprio banco.
+
 ## Gerando um .exe para Windows (opcional)
 
 Caso queira distribuir como um executável único para quem não tem Python instalado:
@@ -156,6 +189,19 @@ testes/                  testes automáticos (ver item 38) + capturar_tela.py (i
 - Ao filtrar por "AGENDAMENTO", as notas são organizadas pela **data do
   agendamento em ordem crescente** (a mais próxima primeiro, a mais
   distante por último) — e não pela data em que a ocorrência foi inserida.
+
+### Atalhos, janelas extras e busca de NF em "Clientes e CNPJ"
+
+- **Esc** fecha qualquer janela extra (Clientes e CNPJ, Relatório, Histórico, Análise, diálogos...).
+  A janela principal nunca fecha por Esc; numa célula em edição, o Esc só cancela a edição.
+- **Alt+C** abre (ou traz para a frente) a tela **Clientes e CNPJ** de qualquer lugar do sistema.
+- Em **Clientes e CNPJ**, **Ctrl+F** vai ao campo *Buscar NF*. Se a NF já foi inserida, abre a lista de
+  ações da nota: inserir atualização, marcar como resolvido, editar NF / remetente / ocorrência / sigla /
+  observação-tag, nova nota para o mesmo remetente/sigla, copiar informações e gerar comprovante.
+  Se não foi inserida, avisa (e informa quando ela já consta no Histórico como resolvida).
+- A janela **Clientes e CNPJ** sempre abre inteira na área visível do monitor (nenhum botão fica
+  escondido) e na **última posição/tamanho** em que foi deixada (arquivo `janelas_secundarias.json`,
+  ao lado do banco; nunca vai para o repositório).
 
 ### Resolução de notas e histórico
 

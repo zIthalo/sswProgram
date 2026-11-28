@@ -61,6 +61,9 @@ class App(LayoutMixin, JanelasMixin, ManutencaoMixin, RelatoriosMixin, Formulari
         self._configurar_navegacao_setas()
         self._configurar_atalhos_edicao()
         self.bind_all("<Control-f>", self._focar_busca)
+        self._configurar_esc_fecha_janelas()   # ESC fecha qualquer janela extra
+        self.bind_all("<Alt-c>", self._atalho_clientes_cnpj)    # Alt+C abre Clientes e CNPJ
+        self.bind_all("<Alt-C>", self._atalho_clientes_cnpj)
 
         # Verificacao de atualizacao em segundo plano: nao deve atrasar a
         # abertura do sistema nem travar a interface, por isso roda numa
@@ -145,9 +148,10 @@ class App(LayoutMixin, JanelasMixin, ManutencaoMixin, RelatoriosMixin, Formulari
         barra.add_command(label="Aparência", command=self._abrir_aparencia)
         m_relatorio = tk.Menu(barra, tearoff=0)
         m_relatorio.add_command(label="Relatório de morosidade", command=self._abrir_relatorio)
-        m_relatorio.add_command(label="Clientes e CNPJ", command=self._abrir_clientes_cnpj)
+        m_relatorio.add_command(label="Clientes e CNPJ", accelerator="Alt+C", command=self._abrir_clientes_cnpj)
         barra.add_cascade(label="Relatório", menu=m_relatorio)
         barra.add_command(label="Histórico", command=self._abrir_historico)
+        barra.add_command(label="Análise de desempenho", command=self._abrir_analise)
         barra.add_command(label="Sobre", command=self._abrir_sobre)
 
         self.config(menu=barra)

@@ -8,6 +8,8 @@ Tela "Clientes e CNPJ" (menu Relatorio): tabela totalmente editavel.
   renomear, mover, excluir, mudar o tipo.
 - Linhas: adicionar (abaixo da selecionada), excluir, mover para cima/baixo.
 - Importar planilha .xlsx; filtro por texto; criar nota para o cliente selecionado.
+- Ctrl+F: busca de NF (a nota ja foi inserida? entao oferece as acoes da nota). Esc fecha a janela.
+- A janela abre onde o usuario a deixou e sempre inteira na area visivel do monitor.
 Tudo e gravado na hora no banco (dados do usuario; nada de cliente vem com o programa).
 """
 
@@ -15,6 +17,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from interface import tema
+from interface.busca_nf_cnpj import DialogoAcoesNota, localizar_notas, mensagem_nao_encontrada
 from interface.dialogs import pedir_texto_atualizacao
 from nucleo import database as db
 from nucleo import tabela_clientes as tab
@@ -27,8 +30,7 @@ class JanelaClientesCnpj(tk.Toplevel):
         tk.Toplevel.__init__(self, app)
         self.app = app
         self.title("Clientes e CNPJ")
-        self.geometry("1020x640")
-        self.minsize(640, 460)
+        app.lembrar_geometria(self, "clientes_cnpj", padrao=(1020, 640), minimo=(640, 460))
         self.colunas = []
         self.linhas = {}               # iid (str) -> {"id", "valores"}
         self._ordem_ids = []           # ids de TODAS as linhas, na ordem gravada
@@ -52,6 +54,18 @@ class JanelaClientesCnpj(tk.Toplevel):
 
         barra = ttk.Frame(corpo)
         barra.grid(row=0, column=0, columnspan=2, sticky="ew")
+        # Itens da direita primeiro: se a janela for estreita, sao os da esquerda que cedem
+        # espaco, e Fechar / Buscar NF nunca somem.
+        ttk.Button(barra, text="Fechar", command=self._fechar).pack(side="right")
+        busca = ttk.Frame(barra)
+        busca.pack(side="right", padx=(8, 12))
+        ttk.Label(busca, text="Buscar NF (Ctrl+F):").pack(side="left", padx=(0, 6))
+        self.var_busca_nf = tk.StringVar()
+        self.entry_busca_nf = ttk.Entry(busca, textvariable=self.var_busca_nf, width=14)
+        self.entry_busca_nf.pack(side="left")
+        self.entry_busca_nf.bind("<Return>", self.buscar_nf)
+        self.entry_busca_nf.bind("<KP_Enter>", self.buscar_nf)
+        ttk.Button(busca, text="Buscar", command=self.buscar_nf).pack(side="left", padx=(6, 0))
         for texto, comando in (("+ Linha", self.nova_linha), ("Excluir linha", self.excluir_linha),
                                ("▲", lambda: self.mover_linha(-1)), ("▼", lambda: self.mover_linha(1)),
                                ("+ Coluna", self.nova_coluna), ("Importar Excel...", self.importar),
@@ -118,7 +132,81 @@ class JanelaClientesCnpj(tk.Toplevel):
         self.entry_nf.bind("<Return>", lambda e: self.adicionar_nota())
         self.combo_sigla.bind("<Return>", lambda e: self.adicionar_nota())
         self._atualizar_listas_nota()
-        self.bind("<Escape>", lambda e: self._cancelar_edicao() or None)
+        self.bind("<Escape>", self._esc)
+        self.bind("<Control-f>", self._focar_busca_nf)
+        self.bind("<Control-F>", self._focar_busca_nf)
+
+    def _esc(self, event=None):
+        """Esc com uma celula em edicao so cancela a edicao; senao o Esc global fecha a janela."""
+        if self._editor:
+            self._cancelar_edicao()
+            return "break"
+        return None
+
+    def _fechar(self):
+        self._cancelar_edicao()
+        self.destroy()
+
+    # ------------------------------------------------------------------
+    # Busca de NF (Ctrl+F)
+    # ------------------------------------------------------------------
+    def _focar_busca_nf(self, event=None):
+        self.entry_busca_nf.focus_set()
+        self.entry_busca_nf.select_range(0, tk.END)
+        return "break"      # impede o Ctrl+F da janela principal de roubar o foco
+
+    def buscar_nf(self, event=None):
+        texto = self.var_busca_nf.get().strip()
+        if not texto:
+            return "break"
+        self._cancelar_edicao()
+        ids = localizar_notas(texto)
+        notas = [n for n in (db.obter_nota(i) for i in ids) if n is not None]
+        if not notas:
+            messagebox.showinfo("Buscar NF", mensagem_nao_encontrada(texto), parent=self)
+            self._focar_busca_nf()
+            return "break"
+        DialogoAcoesNota(self, notas)
+        return "break"
+
+    def executar_acao_nota(self, nota_id, chave):
+        """Executa, a partir da busca, a mesma acao do menu de contexto da nota na lista principal."""
+        app = self.app
+        acoes = {
+            "atualizacao": lambda: app.inserir_atualizacao_nota(nota_id, parent=self),
+            "resolver": lambda: app.marcar_como_resolvido(nota_id),
+            "nf": lambda: app.editar_campo(nota_id, "nf_numero", "Número da NF"),
+            "remetente": lambda: app.editar_campo(nota_id, "cliente", "Remetente"),
+            "ocorrencia": lambda: app.editar_ocorrencia(nota_id),
+            "agendamento": lambda: app.editar_data_agendamento(nota_id),
+            "sigla": lambda: app.editar_campo(nota_id, "sigla", "Sigla/Empresa"),
+            "observacao": lambda: app.editar_observacao(nota_id),
+            "nova": lambda: self._nova_nota_mesmo_remetente(nota_id),
+            "copiar": lambda: app.copiar_informacoes_nota(nota_id),
+            "comprovante": lambda: app.gerar_comprovante_nota(nota_id),
+        }
+        try:
+            acoes[chave]()
+        finally:
+            try:
+                if self.winfo_exists():
+                    self.var_busca_nf.set("")
+                    if chave != "nova":
+                        self._focar_busca_nf()   # pronto para conferir a proxima NF
+            except tk.TclError:
+                pass
+
+    def _nova_nota_mesmo_remetente(self, nota_id):
+        """Preenche a caixa "Nova nota" desta janela com remetente e sigla da nota (a NF fica em
+        branco: o mesmo numero nao pode repetir para o mesmo remetente)."""
+        nota = db.obter_nota(nota_id)
+        if nota is None:
+            return
+        self.var_nota_cliente.set(nota["cliente"])
+        self.var_nota_sigla.set(nota["sigla"])
+        self.var_nota_oc.set("")
+        self.var_nota_nf.set("")
+        self.entry_nf.focus_set()
 
     def _atualizar_listas_nota(self):
         self.combo_oc["values"] = db.listar_tipos_ocorrencia()

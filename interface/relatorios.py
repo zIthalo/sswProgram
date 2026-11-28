@@ -12,6 +12,16 @@ from interface.dialogs import confirmar_apagar_historico
 
 
 class RelatoriosMixin:
+    def _abrir_analise(self):
+        """Modulo de Analise de Desempenho Logistico (SSW 102/106). So cria as suas tabelas novas
+        (com backup antes) quando e aberto pela primeira vez."""
+        from interface.analise.janela import JanelaAnalise
+        self._abrir_janela_unica("analise", lambda: JanelaAnalise(self))
+
+    def _atalho_clientes_cnpj(self, event=None):
+        self._abrir_clientes_cnpj()
+        return "break"
+
     def _abrir_clientes_cnpj(self):
         from interface.clientes_cnpj import JanelaClientesCnpj
         self._abrir_janela_unica("clientes_cnpj", lambda: JanelaClientesCnpj(self))
