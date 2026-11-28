@@ -49,6 +49,32 @@ def parse_data_usuario(texto, referencia=None):
     raise ValueError("Formato de data nao reconhecido: %s" % texto)
 
 
+def parse_data_agendamento(texto, referencia=None):
+    """
+    Interpreta a data digitada num AGENDAMENTO (ddmmyyyy). Igual a parse_data_usuario, com uma
+    regra a mais para quando so o dia e informado (1 ou 2 digitos):
+
+    - dia MENOR que o dia de hoje  -> o agendamento vai para o proximo mes (mesmo dia); em
+      dezembro, para janeiro do ano seguinte.
+        hoje 26/11/2026, digitou 11 -> 11/12/2026
+        hoje 26/12/2026, digitou 1  -> 01/01/2027
+    - dia igual ou maior que hoje  -> mes atual (o que for hoje ou anterior continua sendo
+      recusado pela tela, como antes).
+    - se o proximo mes nao tiver o dia (ex.: 30 em fevereiro), levanta ValueError claro.
+    """
+    texto = (texto or "").strip()
+    if referencia is None:
+        referencia = datetime.now()
+    if texto.isdigit() and 1 <= len(texto) <= 2 and 1 <= int(texto) < referencia.day:
+        dia = int(texto)
+        ano, mes = (referencia.year + 1, 1) if referencia.month == 12 else (referencia.year, referencia.month + 1)
+        try:
+            return datetime(ano, mes, dia).strftime(FORMATO)
+        except ValueError:
+            raise ValueError("O dia %d não existe em %02d/%d (próximo mês)." % (dia, mes, ano))
+    return parse_data_usuario(texto, referencia)
+
+
 def data_str_para_datetime(data_str):
     """Converte string ddmmyyyy em datetime (00:00)."""
     return datetime.strptime(data_str, FORMATO)

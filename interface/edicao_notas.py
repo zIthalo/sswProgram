@@ -162,7 +162,8 @@ class EdicaoNotasMixin:
         """Pergunta e valida a data de agendamento (mesmas regras da criacao
         da nota). Retorna a data (ddmmaaaa) ou None se cancelado/invalido.
         data_atual: data ja gravada, mostrada e usada como valor inicial."""
-        msg = "Informe a data do agendamento (0=hoje, dia do mês, ou ddmmaaaa):"
+        msg = ("Informe a data do agendamento (dia do mês ou ddmmaaaa).\n"
+               "Se o dia já passou neste mês, vale o próximo mês:")
         if data_atual:
             msg = "Data atual do agendamento: %s\n\n%s" % (
                 dateutils.formatar_data_exibicao(data_atual), msg)
@@ -172,7 +173,7 @@ class EdicaoNotasMixin:
         if data_ag is None:
             return None
         try:
-            agendamento_data = dateutils.parse_data_usuario(data_ag)
+            agendamento_data = dateutils.parse_data_agendamento(data_ag)
         except ValueError as e:
             messagebox.showerror("Data inválida", str(e), parent=self)
             return None
