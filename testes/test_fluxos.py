@@ -205,12 +205,12 @@ class TestAtalhosGlobais(BaseTela):
         self.app.event_generate(sequencia)
         self.app.update()
 
-    def test_ctrl_n_limpa_formulario_e_foca_nf(self):
+    def test_ctrl_a_limpa_formulario_e_foca_nf(self):
         self.app.var_nf.set("123")
         self.app.var_cliente.set("ACME")
         self.app.entry_busca.focus_force()
         self.app.update()
-        self.app.entry_busca.event_generate("<Control-n>")
+        self.app.entry_busca.event_generate("<Control-a>")
         self.app.update()
         self.assertEqual((self.app.var_nf.get(), self.app.var_cliente.get()), ("", ""))
         self.assertIs(self.app.focus_get(), self.app.entry_nf)
@@ -234,8 +234,8 @@ class TestAtalhosGlobais(BaseTela):
                   if barra.type(i) == "cascade" and barra.entrycget(i, "label") == "Editar"][0]
         menu = self.app.nametowidget(barra.entrycget(indice, "menu"))
         acel = [menu.entrycget(i, "accelerator") for i in range(menu.index("end") + 1)
-                if menu.type(i) == "command"]
-        self.assertEqual(acel, ["Ctrl+Z", "Ctrl+N", "Ctrl+F", "F5"])
+                if menu.type(i) == "command" and menu.entrycget(i, "accelerator")]
+        self.assertEqual(acel, ["Ctrl+Z", "Ctrl+A", "Ctrl+F", "F5"])
 
 
 class TestJanelasUnicasEFrente(BaseTela):
@@ -372,7 +372,7 @@ class TestFeedbackPlaceholderBotao(BaseTela):
     def test_rotulo_do_campo_nf_mostra_o_atalho(self):
         rotulos = [w.cget("text") for w in self.app.entry_nf.master.winfo_children()
                    if w.winfo_class() == "TLabel"]
-        self.assertIn("NF (CTRL + N):", rotulos)
+        self.assertIn("NF (CTRL + A):", rotulos)
         self.assertFalse(hasattr(self.app.entry_nf, "dica_placeholder"))   # sem placeholder dentro do campo
 
     def test_botao_atualizar_antes_de_limpar_filtro(self):

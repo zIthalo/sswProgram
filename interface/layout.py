@@ -6,7 +6,7 @@ Estrutura da janela principal: painel lateral "Nova ocorrencia" + area principal
 Modos (so mudam a disposicao; nenhum dado, consulta ou regra e alterado):
   - amplo (janela >= 900 px): painel lateral fixo a esquerda; o botao "« Painel" o recolhe.
   - compacto (janela < 900 px, ex.: tela dividida ao meio / janela pequena): o painel some e o
-    formulario vira uma "gaveta" no topo (botao "+ Nova nota" ou Ctrl+N), que fecha sozinha
+    formulario vira uma "gaveta" no topo (botao "+ Nova nota" ou o atalho de Nova nota), que fecha sozinha
     ao registrar a nota ou com Esc.
   - estreito (area principal < 720 px): resumo encurtado e filtros em duas linhas.
 Os eventos de redimensionamento so fazem trabalho quando um limite e cruzado.
@@ -15,6 +15,7 @@ Os eventos de redimensionamento so fazem trabalho quando um limite e cruzado.
 import tkinter as tk
 from tkinter import ttk
 
+from interface import atalhos_teclado
 from interface import tema
 from interface.nota_block import dias_em_tratativas
 
@@ -69,7 +70,8 @@ class LayoutMixin:
             return w
 
         self.var_nf = tk.StringVar()
-        self.entry_nf = campo("NF (CTRL + N):", lambda m: ttk.Entry(m, textvariable=self.var_nf))
+        self.entry_nf = campo("NF:", lambda m: ttk.Entry(m, textvariable=self.var_nf))
+        self._lbl_nf = self._form_blocos[-1].winfo_children()[0]     # "NF (CTRL + A):" - ver _atualizar_rotulos_atalhos
         self.var_cliente = tk.StringVar()
         self._suggestion_cliente_var = tk.StringVar(value="")
         self.entry_cliente = campo("Cliente/Remetente:", lambda m: ttk.Entry(m, textvariable=self.var_cliente),
@@ -87,9 +89,10 @@ class LayoutMixin:
 
         self._form_rod = [
             tk.Label(L, text="ATALHOS", font=(f, 8, "bold"), foreground=LAT["texto"], background=LAT["fundo"]),
-            tk.Label(L, text="Ctrl+N  nova nota\nCtrl+F  buscar\nF5  atualizar\nCtrl+Z  desfazer", font=(f, 8, "bold"),
+            tk.Label(L, text="", font=(f, 8, "bold"),
                      justify="left", foreground=LAT["texto"], background=LAT["fundo"]),
         ]
+        self._lbl_atalhos_painel = self._form_rod[1]
         self._widgets_form = (self.entry_nf, self.entry_cliente, self.entry_oc, self.combo_sigla,
                               self.btn_adicionar)
         self._organizar_form(False)
@@ -101,9 +104,22 @@ class LayoutMixin:
         self.entry_oc.bind("<Tab>", self._aceitar_sugestao_ocorrencia)
         self.combo_sigla.bind("<Return>", self._acionar_botao_adicionar)
         self.btn_adicionar.bind("<Return>", self._acionar_botao_adicionar)
-        for w in self._widgets_form:
-            w.bind("<Escape>", self._fechar_gaveta)
+        # Esc (ou a tecla escolhida em "Fechar a janela extra") recolhe a gaveta: ver _esc_fecha_janela.
         self.bind("<Configure>", self._ao_mudar_tamanho, add="+")
+
+    def _atualizar_rotulos_atalhos(self):
+        """Textos da janela principal que citam atalhos (seguem o que o usuario configurou)."""
+        from nucleo import atalhos
+        nova = atalhos.texto_maiusculo("nova_nota")
+        self._lbl_nf.configure(text="NF (%s):" % nova if nova else "NF:")
+        linhas = ["%s  %s" % (atalhos.texto(a), r) for a, r in (
+            ("nova_nota", "nova nota"), ("buscar", "buscar"), ("atualizar", "atualizar"),
+            ("desfazer", "desfazer")) if atalhos.texto(a)]
+        self._lbl_atalhos_painel.configure(text="\n".join(linhas))
+        busca = atalhos.texto("buscar")
+        self._lbl_busca.configure(text="Buscar NF / Cliente / Sigla" + (" (%s)" % busca if busca else ""))
+        atualizar = atalhos.texto("atualizar")
+        self.btn_atualizar.configure(text="Atualizar" + (" (%s)" % atualizar if atualizar else ""))
 
     def _organizar_form(self, compacto):
         """Painel lateral: uma coluna com titulo e atalhos. Gaveta: 2 colunas, so os campos."""
@@ -189,8 +205,8 @@ class LayoutMixin:
         linha = ttk.Frame(topo, style="Barra.TFrame")
         linha.pack(fill="x", pady=(12, 0))
         linha.columnconfigure(0, weight=1)
-        ttk.Label(linha, text="Buscar NF / Cliente / Sigla (Ctrl+F)", style="Barra.TLabel").grid(
-            row=0, column=0, sticky="w")
+        self._lbl_busca = ttk.Label(linha, text="Buscar NF / Cliente / Sigla", style="Barra.TLabel")
+        self._lbl_busca.grid(row=0, column=0, sticky="w")
         self.var_busca = tk.StringVar()
         self.entry_busca = ttk.Entry(linha, textvariable=self.var_busca)
         self.entry_busca.grid(row=1, column=0, sticky="ew", padx=(0, 8))
@@ -214,7 +230,7 @@ class LayoutMixin:
         self.combo_filtro.bind("<KeyRelease>", self._filtrar_combo_ocorrencias)
         self.combo_filtro.bind("<Return>", self._aplicar_filtro_digitado)
         self.combo_filtro.bind("<<ComboboxSelected>>", lambda e: self.recarregar_lista(resetar_scroll=True))
-        self.btn_atualizar = ttk.Button(g, text="Atualizar (F5)", command=self.atalho_atualizar_lista)
+        self.btn_atualizar = ttk.Button(g, text="Atualizar", command=self.atalho_atualizar_lista)
         self.btn_limpar_filtro = ttk.Button(g, text="Limpar filtro", command=self._limpar_filtro)
         self.btn_copiar_filtradas = ttk.Button(g, text="Copiar notas filtradas", command=self.copiar_notas_filtradas)
         self._organizar_filtro(False)
@@ -265,15 +281,11 @@ class LayoutMixin:
         self.canvas.bind("<Configure>", self._ao_redimensionar_lista)
         self._rolagem_job = None
         self.canvas.bind_all("<MouseWheel>", self._ao_rolar_roda_mouse)
-        self.canvas.bind("<Up>", lambda e: self._mover_selecao(-1))
-        self.canvas.bind("<Down>", lambda e: self._mover_selecao(1))
-        self.canvas.bind("<Delete>", lambda e: self._resolver_via_teclado())
-        self.canvas.bind("<Return>", lambda e: self._adicionar_tratativa_via_teclado())
+        # Teclas da lista (setas, Delete, Enter, Ctrl+C): configuraveis, ver interface/atalhos_teclado.py
+        atalhos_teclado.marcar_escopo(self.canvas, "L")
         # Ao abrir o sistema a lista e montada ANTES de a janela aparecer (sem largura real): assim que
         # ela fica visivel, mede tudo de novo para a lista ja abrir completa, sem precisar do F5.
         self.bind("<Map>", self._ao_exibir_janela, add="+")
-        self.canvas.bind("<Control-c>", self._copiar_selecao_da_nota)
-        self.canvas.bind("<Control-C>", self._copiar_selecao_da_nota)
 
     def _ao_exibir_janela(self, event):
         if event.widget is not self or getattr(self, "_lista_ja_ajustada", False):

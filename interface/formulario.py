@@ -10,6 +10,7 @@ from nucleo import busca
 from nucleo import database as db
 from nucleo import dateutils
 from nucleo import occorrencias as occ
+from interface import atalhos_teclado
 from interface.nota_block import NotaBlock
 
 
@@ -40,19 +41,16 @@ class FormularioMixin:
             widget.bind("<Up>", lambda e, i=indice: mover(i, -1))
 
     def _configurar_atalhos_edicao(self):
-        """Adiciona Ctrl+Z (desfazer), Ctrl+Y (refazer), Ctrl+Backspace (apagar
-        palavra anterior), Ctrl+Delete (apagar palavra seguinte) e Ctrl+F
-        (focar a busca) aos campos de texto/combobox editáveis do sistema."""
+        """Campos de texto/combobox editaveis do sistema: desfazer, refazer, apagar palavra
+        anterior/seguinte e todos os atalhos globais (ex.: ir para a busca) valem DENTRO do
+        campo, antes dos atalhos padrao do Tk (o Entry usa Ctrl+F para mover o cursor, por
+        exemplo). As teclas sao as configuradas em Editar > Configurar atalhos de teclado."""
         campos = [
             self.entry_nf, self.entry_cliente, self.entry_oc, self.combo_sigla,
             self.entry_busca, self.combo_filtro,
         ]
         for campo in campos:
             self._instalar_atalhos_edicao(campo)
-            # Entry/Combobox do Tkinter tem um atalho padrao de Ctrl+F (mover o
-            # cursor) que intercepta o evento antes de chegar ao bind_all da
-            # janela — por isso precisa ser sobrescrito individualmente aqui.
-            campo.bind("<Control-f>", self._focar_busca)
 
     def _instalar_atalhos_edicao(self, widget):
         widget._undo_stack = []
@@ -89,12 +87,10 @@ class FormularioMixin:
             return "break"
 
         widget.bind("<KeyRelease>", registrar_mudanca, add="+")
-        widget.bind("<Control-z>", desfazer)
-        widget.bind("<Control-Z>", desfazer)
-        widget.bind("<Control-y>", refazer)
-        widget.bind("<Control-Y>", refazer)
-        widget.bind("<Control-BackSpace>", self._excluir_palavra_anterior)
-        widget.bind("<Control-Delete>", self._excluir_palavra_seguinte)
+        atalhos_teclado.ligar_campo(widget, {
+            "desfazer_texto": desfazer, "refazer_texto": refazer,
+            "apagar_palavra_anterior": self._excluir_palavra_anterior,
+            "apagar_palavra_seguinte": self._excluir_palavra_seguinte})
 
     def _excluir_palavra_anterior(self, event):
         widget = event.widget
@@ -135,12 +131,12 @@ class FormularioMixin:
             self.entry_nf.focus_set()
 
     def atalho_nova_nota(self, event=None):
-        """Ctrl+N: limpa o formulario e leva o cursor ao campo da NF."""
+        """Atalho Nova nota (Ctrl+A por padrao): limpa o formulario e leva o cursor ao campo da NF."""
         self._limpar_formulario()
         return "break"
 
     def atalho_atualizar_lista(self, event=None):
-        """F5: recarrega a lista de notas a partir do banco."""
+        """Atalho Atualizar lista (F5 por padrao): recarrega a lista de notas a partir do banco."""
         self.recarregar_lista()
         self.mostrar_mensagem_flutuante("Lista atualizada")
         return "break"

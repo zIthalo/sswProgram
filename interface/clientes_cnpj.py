@@ -8,7 +8,7 @@ Tela "Clientes e CNPJ" (menu Relatorio): tabela totalmente editavel.
   renomear, mover, excluir, mudar o tipo.
 - Linhas: adicionar (abaixo da selecionada), excluir, mover para cima/baixo.
 - Importar planilha .xlsx; filtro por texto; criar nota para o cliente selecionado.
-- Ctrl+F: busca de NF (a nota ja foi inserida? entao oferece as acoes da nota). Esc fecha a janela.
+- Ctrl+F (configuravel): busca de NF (a nota ja foi inserida? oferece as acoes da nota). Esc fecha a janela.
 - A janela abre onde o usuario a deixou e sempre inteira na area visivel do monitor.
 Tudo e gravado na hora no banco (dados do usuario; nada de cliente vem com o programa).
 """
@@ -16,7 +16,9 @@ Tudo e gravado na hora no banco (dados do usuario; nada de cliente vem com o pro
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
+from interface import atalhos_teclado
 from interface import tema
+from nucleo import atalhos
 from interface.busca_nf_cnpj import DialogoAcoesNota, localizar_notas, mensagem_nao_encontrada
 from interface.dialogs import pedir_texto_atualizacao
 from nucleo import database as db
@@ -31,6 +33,7 @@ class JanelaClientesCnpj(tk.Toplevel):
         self.app = app
         self.title("Clientes e CNPJ")
         app.lembrar_geometria(self, "clientes_cnpj", padrao=(1020, 640), minimo=(640, 460))
+        self.escopo_atalhos = "clientes"     # ver interface/atalhos_teclado.py
         self.colunas = []
         self.linhas = {}               # iid (str) -> {"id", "valores"}
         self._ordem_ids = []           # ids de TODAS as linhas, na ordem gravada
@@ -59,7 +62,8 @@ class JanelaClientesCnpj(tk.Toplevel):
         ttk.Button(barra, text="Fechar", command=self._fechar).pack(side="right")
         busca = ttk.Frame(barra)
         busca.pack(side="right", padx=(8, 12))
-        ttk.Label(busca, text="Buscar NF (Ctrl+F):").pack(side="left", padx=(0, 6))
+        self.lbl_busca_nf = ttk.Label(busca, text="Buscar NF:")
+        self.lbl_busca_nf.pack(side="left", padx=(0, 6))
         self.var_busca_nf = tk.StringVar()
         self.entry_busca_nf = ttk.Entry(busca, textvariable=self.var_busca_nf, width=14)
         self.entry_busca_nf.pack(side="left")
@@ -96,12 +100,9 @@ class JanelaClientesCnpj(tk.Toplevel):
         self.tree.bind("<Double-Button-1>", self._duplo_clique)
         self.tree.bind("<Button-3>", self._menu_contexto)
         self.tree.bind("<<TreeviewSelect>>", self._ao_selecionar)
-        self.tree.bind("<Control-z>", lambda e: self.app.desfazer_ultima_alteracao())
-        self.tree.bind("<Control-Z>", lambda e: self.app.desfazer_ultima_alteracao())
-        self.tree.bind("<F2>", lambda e: self._editar_celula_atual())
-        self.tree.bind("<Delete>", lambda e: self.excluir_linha())
-        self.tree.bind("<Control-Up>", lambda e: self.mover_linha(-1))
-        self.tree.bind("<Control-Down>", lambda e: self.mover_linha(1))
+        # Teclas da tabela (desfazer, F2, Delete, Ctrl+Setas) e Ctrl+F: configuraveis; os metodos
+        # atalho_<acao> abaixo sao chamados por interface/atalhos_teclado.py.
+        atalhos_teclado.marcar_escopo(self.tree, "CT")
 
         # --- nova nota para o cliente selecionado
         caixa = ttk.LabelFrame(corpo, text="Nova nota para o cliente selecionado", padding=(10, 6, 10, 8))
@@ -132,28 +133,56 @@ class JanelaClientesCnpj(tk.Toplevel):
         self.entry_nf.bind("<Return>", lambda e: self.adicionar_nota())
         self.combo_sigla.bind("<Return>", lambda e: self.adicionar_nota())
         self._atualizar_listas_nota()
-        self.bind("<Escape>", self._esc)
-        self.bind("<Control-f>", self._focar_busca_nf)
-        self.bind("<Control-F>", self._focar_busca_nf)
+        atalhos.on_change(self._atualizar_rotulos_atalhos)
+        self.bind("<Destroy>", lambda e: atalhos.off_change(self._atualizar_rotulos_atalhos)
+                  if e.widget is self else None, add="+")
+        self._atualizar_rotulos_atalhos()
 
-    def _esc(self, event=None):
-        """Esc com uma celula em edicao so cancela a edicao; senao o Esc global fecha a janela."""
+    def ao_esc(self):
+        """Tecla de fechar com uma celula em edicao so cancela a edicao; senao fecha a janela."""
         if self._editor:
             self._cancelar_edicao()
             return "break"
         return None
+
+    def _atualizar_rotulos_atalhos(self):
+        try:
+            busca = atalhos.texto("buscar_nf")
+            self.lbl_busca_nf.configure(text="Buscar NF" + (" (%s):" % busca if busca else ":"))
+        except tk.TclError:
+            pass
+
+    # Acoes de teclado desta janela (chamadas pelo despachante; devolvem "break" quando tratam a tecla)
+    def atalho_buscar_nf(self, event=None):
+        return self._focar_busca_nf()
+
+    def atalho_editar_celula(self, event=None):
+        self._editar_celula_atual()
+        return "break"
+
+    def atalho_excluir_linha(self, event=None):
+        self.excluir_linha()
+        return "break"
+
+    def atalho_linha_acima(self, event=None):
+        self.mover_linha(-1)
+        return "break"
+
+    def atalho_linha_abaixo(self, event=None):
+        self.mover_linha(1)
+        return "break"
 
     def _fechar(self):
         self._cancelar_edicao()
         self.destroy()
 
     # ------------------------------------------------------------------
-    # Busca de NF (Ctrl+F)
+    # Busca de NF (atalho "Buscar NF", Ctrl+F por padrao)
     # ------------------------------------------------------------------
     def _focar_busca_nf(self, event=None):
         self.entry_busca_nf.focus_set()
         self.entry_busca_nf.select_range(0, tk.END)
-        return "break"      # impede o Ctrl+F da janela principal de roubar o foco
+        return "break"
 
     def buscar_nf(self, event=None):
         texto = self.var_busca_nf.get().strip()

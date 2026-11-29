@@ -192,7 +192,17 @@ testes/                  testes automáticos (ver item 38) + capturar_tela.py (i
 
 ### Atalhos, janelas extras e busca de NF em "Clientes e CNPJ"
 
-- **Esc** fecha qualquer janela extra (Clientes e CNPJ, Relatório, Histórico, Análise, diálogos...).
+- **Atalhos configuráveis** (menu **Editar > Configurar atalhos de teclado...**): todas as teclas de atalho
+  do sistema (nova nota, busca, atualizar, desfazer, Clientes e CNPJ, fechar janela, teclas da lista de
+  notas, da tabela de Clientes e CNPJ e de edição de texto) podem ser trocadas pelo usuário. A mudança vale
+  na hora, os textos que citam o atalho (menu, rótulo "NF (CTRL + A):", painel lateral, botão Atualizar)
+  são reescritos e a escolha fica em `atalhos.json`, ao lado do banco (fora do repositório). A tela avisa se
+  a combinação já é usada por outra ação e permite restaurar o padrão de uma ação ou de todas. Padrão de
+  **Nova nota: Ctrl+A** (antes Ctrl+N). Ficam fixos: setas entre os campos do formulário, Tab e Enter dos
+  campos e o Esc dentro de caixas de diálogo.
+- **Nova nota para o mesmo remetente/sigla** (botão direito na nota) abre o formulário mesmo com a janela
+  pequena/num canto da tela (modo compacto), em vez de preencher campos escondidos.
+- **Esc** (padrão; configurável) fecha qualquer janela extra (Clientes e CNPJ, Relatório, Histórico, Análise, diálogos...).
   A janela principal nunca fecha por Esc; numa célula em edição, o Esc só cancela a edição.
 - **Alt+C** abre (ou traz para a frente) a tela **Clientes e CNPJ** de qualquer lugar do sistema.
 - Em **Clientes e CNPJ**, **Ctrl+F** vai ao campo *Buscar NF*. Se a NF já foi inserida, abre a lista de
@@ -544,7 +554,7 @@ testes/                  testes automáticos (ver item 38) + capturar_tela.py (i
     moroso, com dias/horas de cada uma.
 40. **Menu Sobre**: mostra versão, desenvolvedor e contato.
 
-41. **Atalhos globais** (janela principal): `Ctrl+N` limpa o formulário e leva
+41. **Atalhos globais** (janela principal): `Ctrl+A` (antes Ctrl+N; configurável) limpa o formulário e leva
     o cursor ao campo da NF; `Ctrl+F` vai para a busca; `F5` recarrega a
     lista a partir do banco. Também aparecem no menu **Editar**.
 
@@ -559,7 +569,7 @@ testes/                  testes automáticos (ver item 38) + capturar_tela.py (i
     podem estar abertas uma vez — pedir de novo traz a janela já aberta para
     a frente (restaurando-a se estiver recolhida).
 
-44. **Dicas visuais dos atalhos**: o rótulo do campo é "NF (CTRL + N):" e há
+44. **Dicas visuais dos atalhos**: o rótulo do campo é "NF (CTRL + A):" (acompanha o atalho configurado) e há
     um botão **Atualizar (F5)** antes de "Limpar filtro", com a mesma função
     da tecla F5.
 45. **Feedbacks ao lado do mouse** (somem em 1 s): "Ocorrência registrada com
@@ -605,7 +615,7 @@ testes/                  testes automáticos (ver item 38) + capturar_tela.py (i
     remetente, observação e data/hora). Código: `interface/tema.py`, `layout.py`, `nota_block.py`.
 53. **Responsivo** (`interface/layout.py`): janela >= 900 px mostra o painel lateral
     (botão "« Painel" recolhe); abaixo disso (meia tela, janela pequena) o painel some e o
-    formulário vira uma gaveta no topo ("+ Nova nota" ou Ctrl+N), que fecha ao registrar a
+    formulário vira uma gaveta no topo ("+ Nova nota" ou o atalho de Nova nota, Ctrl+A), que fecha ao registrar a
     nota ou com Esc; com a área principal < 720 px o resumo encurta e os filtros passam para
     duas linhas. Os eventos de redimensionamento só trabalham quando um desses limites é
     cruzado; a reorganização dos cartões continua sendo feita uma única vez ao parar de arrastar.

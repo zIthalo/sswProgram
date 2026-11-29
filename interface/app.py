@@ -7,10 +7,12 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 
 from nucleo import aparencia
+from nucleo import atalhos
 from nucleo import backup
 from nucleo import database as db
 from nucleo.desfazer import PilhaDesfazer
 from nucleo import versao
+from interface import atalhos_teclado
 from interface import tema
 from interface.icone import aplicar_icone
 from interface.dialogs import JanelaAparencia
@@ -50,6 +52,7 @@ class App(LayoutMixin, JanelasMixin, ManutencaoMixin, RelatoriosMixin, Formulari
         self._largura_lista_atual = 720
         self._suggestion_var = tk.StringVar(value="")
 
+        atalhos.carregar()            # atalhos de teclado: padrao + escolhas do usuario (atalhos.json)
         self._montar_menu()
         self._montar_formulario()
         self._montar_busca()
@@ -60,10 +63,7 @@ class App(LayoutMixin, JanelasMixin, ManutencaoMixin, RelatoriosMixin, Formulari
 
         self._configurar_navegacao_setas()
         self._configurar_atalhos_edicao()
-        self.bind_all("<Control-f>", self._focar_busca)
-        self._configurar_esc_fecha_janelas()   # ESC fecha qualquer janela extra
-        self.bind_all("<Alt-c>", self._atalho_clientes_cnpj)    # Alt+C abre Clientes e CNPJ
-        self.bind_all("<Alt-C>", self._atalho_clientes_cnpj)
+        self._registrar_atalhos()
 
         # Verificacao de atualizacao em segundo plano: nao deve atrasar a
         # abertura do sistema nem travar a interface, por isso roda numa
@@ -73,6 +73,43 @@ class App(LayoutMixin, JanelasMixin, ManutencaoMixin, RelatoriosMixin, Formulari
 
         # Fechar a janela (X ou menu Sair) gera um backup datado do banco.
         self.protocol("WM_DELETE_WINDOW", self._ao_fechar)
+
+    # ------------------------------------------------------------------
+    # Atalhos de teclado (configuraveis em Editar > Configurar atalhos de teclado)
+    # ------------------------------------------------------------------
+    def _registrar_atalhos(self):
+        """Diz ao despachante o que cada atalho faz e mantem na tela os textos que citam o atalho."""
+        def quebrar(funcao):
+            def executar(event=None):
+                funcao()
+                return "break"
+            return executar
+
+        reg = atalhos_teclado.registrar
+        reg("nova_nota", self.atalho_nova_nota)
+        reg("buscar", self._focar_busca)
+        reg("atualizar", self.atalho_atualizar_lista)
+        reg("desfazer", self.desfazer_ultima_alteracao)
+        reg("clientes_cnpj", self._atalho_clientes_cnpj)
+        reg("fechar_janela", self._esc_fecha_janela)
+        reg("nota_anterior", quebrar(lambda: self._mover_selecao(-1)))
+        reg("nota_seguinte", quebrar(lambda: self._mover_selecao(1)))
+        reg("nova_atualizacao", quebrar(self._adicionar_tratativa_via_teclado))
+        reg("resolver_nota", quebrar(self._resolver_via_teclado))
+        reg("copiar_selecao", self._copiar_selecao_da_nota)
+        atalhos_teclado.instalar(self)
+        atalhos.on_change(self._atualizar_textos_atalhos)
+        self._atualizar_textos_atalhos()
+
+    def _atualizar_textos_atalhos(self):
+        """Reescreve, onde aparecem, os textos que mostram um atalho (menu Editar/Relatorio,
+        rotulo da NF, painel lateral, busca, botao Atualizar)."""
+        try:
+            for acao_id, (menu, indice) in self._itens_menu_atalho.items():
+                menu.entryconfigure(indice, accelerator=atalhos.texto(acao_id))
+            self._atualizar_rotulos_atalhos()
+        except tk.TclError:
+            pass
 
     # ------------------------------------------------------------------
     # Menu superior
@@ -119,22 +156,23 @@ class App(LayoutMixin, JanelasMixin, ManutencaoMixin, RelatoriosMixin, Formulari
         m_arquivo.add_command(label="Sair", command=self._ao_fechar)
         barra.add_cascade(label="Arquivo", menu=m_arquivo)
 
+        # Os atalhos mostrados no menu vem de nucleo/atalhos.py e sao reescritos quando o usuario os
+        # troca (ver _atualizar_textos_atalhos). Quem executa a tecla e interface/atalhos_teclado.py.
+        self._itens_menu_atalho = {}     # acao_id -> (menu, indice do item)
+
+        def item(menu, acao_id, rotulo, comando):
+            menu.add_command(label=rotulo, command=comando)
+            self._itens_menu_atalho[acao_id] = (menu, menu.index("end"))
+
         m_editar = tk.Menu(barra, tearoff=0)
-        m_editar.add_command(label="Desfazer última alteração", accelerator="Ctrl+Z",
-                              command=self.desfazer_ultima_alteracao)
+        item(m_editar, "desfazer", "Desfazer última alteração", self.desfazer_ultima_alteracao)
         m_editar.add_separator()
-        m_editar.add_command(label="Nova nota", accelerator="Ctrl+N", command=self.atalho_nova_nota)
-        m_editar.add_command(label="Ir para a busca", accelerator="Ctrl+F", command=self._focar_busca)
-        m_editar.add_command(label="Atualizar lista", accelerator="F5", command=self.atalho_atualizar_lista)
+        item(m_editar, "nova_nota", "Nova nota", self.atalho_nova_nota)
+        item(m_editar, "buscar", "Ir para a busca", self._focar_busca)
+        item(m_editar, "atualizar", "Atualizar lista", self.atalho_atualizar_lista)
+        m_editar.add_separator()
+        m_editar.add_command(label="Configurar atalhos de teclado...", command=self._abrir_config_atalhos)
         barra.add_cascade(label="Editar", menu=m_editar)
-        # Ctrl+Z so na janela principal: campos de texto com desfazer proprio (formulario,
-        # dialogos) tratam o atalho antes e nao disparam o Desfazer das notas.
-        self.bind("<Control-z>", self.desfazer_ultima_alteracao)
-        self.bind("<Control-Z>", self.desfazer_ultima_alteracao)
-        # Atalhos globais da janela principal (Ctrl+F, que ja existia, esta em _montar_busca).
-        self.bind("<Control-n>", self.atalho_nova_nota)
-        self.bind("<Control-N>", self.atalho_nova_nota)
-        self.bind("<F5>", self.atalho_atualizar_lista)
 
         m_cadastros = tk.Menu(barra, tearoff=0)
         m_cadastros.add_command(label="Empresas parceiras",
@@ -148,7 +186,7 @@ class App(LayoutMixin, JanelasMixin, ManutencaoMixin, RelatoriosMixin, Formulari
         barra.add_command(label="Aparência", command=self._abrir_aparencia)
         m_relatorio = tk.Menu(barra, tearoff=0)
         m_relatorio.add_command(label="Relatório de morosidade", command=self._abrir_relatorio)
-        m_relatorio.add_command(label="Clientes e CNPJ", accelerator="Alt+C", command=self._abrir_clientes_cnpj)
+        item(m_relatorio, "clientes_cnpj", "Clientes e CNPJ", self._abrir_clientes_cnpj)
         barra.add_cascade(label="Relatório", menu=m_relatorio)
         barra.add_command(label="Histórico", command=self._abrir_historico)
         barra.add_command(label="Análise de desempenho", command=self._abrir_analise)

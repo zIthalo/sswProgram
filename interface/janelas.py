@@ -5,7 +5,7 @@ Regras de janelas secundarias da aplicacao:
   * cada tipo de janela so pode estar aberto uma vez - pedir de novo apenas
     traz a janela existente para a frente;
   * a janela principal lembra posicao/tamanho ao fechar (ver nucleo/posicao_janela.py);
-  * ESC fecha qualquer janela extra (ver _esc_fecha_janela);
+  * a tecla de fechar (Esc por padrao) fecha qualquer janela extra (ver _esc_fecha_janela);
   * janelas com posicao propria (ex.: Clientes e CNPJ) lembram onde o usuario as deixou e
     sempre cabem inteiras na area visivel do monitor (ver lembrar_geometria).
 """
@@ -128,19 +128,23 @@ class JanelasMixin:
     # ------------------------------------------------------------------
     # ESC fecha as janelas extras
     # ------------------------------------------------------------------
-    def _configurar_esc_fecha_janelas(self):
-        self.bind_all("<Escape>", self._esc_fecha_janela, add="+")
-
-    def _esc_fecha_janela(self, event):
-        """ESC em qualquer janela extra a fecha. Campos que usam ESC para outra coisa (editar
-        celula, lista suspensa) tratam o evento antes e este nao chega a rodar. A janela
-        principal nunca fecha por ESC. Uma janela pode desligar isto com esc_fecha = False."""
+    def _esc_fecha_janela(self, event=None):
+        """Acao "Fechar a janela extra" (Esc por padrao, configuravel). Fecha a janela extra onde
+        o usuario esta; na principal, recolhe o formulario (modo compacto) e nunca fecha o
+        sistema. Campos que usam a tecla para outra coisa (editar celula, lista suspensa)
+        tratam o evento antes. Uma janela pode desligar isto com esc_fecha = False ou tratar
+        a tecla por conta propria com um metodo ao_esc() (devolve "break" se tratou)."""
         try:
-            topo = event.widget.winfo_toplevel()
-            if topo is self or topo.winfo_class() != "Toplevel" or str(topo).endswith("popdown"):
+            topo = event.widget.winfo_toplevel() if event is not None else self
+            if topo is self:
+                return self._fechar_gaveta()
+            if topo.winfo_class() != "Toplevel" or str(topo).endswith("popdown"):
                 return None
             if getattr(topo, "esc_fecha", True) is False:
                 return None
+            tratar = getattr(topo, "ao_esc", None)
+            if tratar is not None and tratar() is not None:
+                return "break"
             comando = topo.protocol("WM_DELETE_WINDOW")   # respeita o fechamento proprio da janela
             if comando:
                 topo.tk.call(comando)

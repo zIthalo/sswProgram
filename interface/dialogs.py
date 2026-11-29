@@ -7,6 +7,7 @@ Janelas de dialogo (popups) reutilizaveis pela aplicacao principal.
 import tkinter as tk
 from tkinter import ttk, simpledialog, messagebox, colorchooser
 
+from interface import atalhos_teclado
 from nucleo import aparencia
 from nucleo import dateutils
 from nucleo import occorrencias as occ
@@ -170,12 +171,11 @@ class CampoTextoComAtalhos(tk.Toplevel):
         self.texto.bind("<Return>", self._confirmar)
         self.texto.bind("<KP_Enter>", self._confirmar)
         self.texto.bind("<Escape>", self._cancelar)
-        self.texto.bind("<Control-z>", self._desfazer)
-        self.texto.bind("<Control-Z>", self._desfazer)
-        self.texto.bind("<Control-y>", self._refazer)
-        self.texto.bind("<Control-Y>", self._refazer)
-        self.texto.bind("<Control-BackSpace>", self._apagar_palavra_tras)
-        self.texto.bind("<Control-Delete>", self._apagar_palavra_frente)
+        # desfazer/refazer/apagar palavra: teclas configuraveis (Editar > Configurar atalhos de teclado)
+        atalhos_teclado.ligar_campo(self.texto, {
+            "desfazer_texto": self._desfazer, "refazer_texto": self._refazer,
+            "apagar_palavra_anterior": self._apagar_palavra_tras,
+            "apagar_palavra_seguinte": self._apagar_palavra_frente})
 
         self.protocol("WM_DELETE_WINDOW", self._cancelar)
         self.transient(master)

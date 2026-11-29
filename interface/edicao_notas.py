@@ -4,8 +4,10 @@ Acoes sobre uma nota: copiar, resolver, editar campos/ocorrencia/agendamento.
 """
 
 import sqlite3
+import tkinter as tk
 from tkinter import messagebox, simpledialog
 
+from nucleo import atalhos
 from nucleo import comprovante
 from nucleo import database as db
 from nucleo import dateutils
@@ -87,7 +89,9 @@ class EdicaoNotasMixin:
             "resolução da NF %s" % nota["nf_numero"],
             lambda: db.reabrir_nota(nota_id, historico_id))
         self._remover_bloco_rapido(nota_id)
-        self.mostrar_mensagem_flutuante("Ocorrência resolvida pressione CTRL + Z para desfazer")
+        desfazer = atalhos.texto_maiusculo("desfazer")
+        self.mostrar_mensagem_flutuante("Ocorrência resolvida" + (
+            " pressione %s para desfazer" % desfazer if desfazer else ""))
 
     # ------------------------------------------------------------------
     # Desfazer (Ctrl+Z na janela principal / menu Editar)
@@ -297,6 +301,19 @@ class EdicaoNotasMixin:
         self._registrar_desfazer_campos(nota, "edição da observação", ["observacao"], trat)
         self._atualizar_bloco_rapido(nota_id)
 
+    def _mostrar_formulario_nova_nota(self):
+        """Garante que os campos de nova nota estejam visiveis e a janela principal na frente.
+        Com a janela estreita/num canto da tela o formulario fica recolhido (modo compacto) e,
+        sem isto, o usuario preenchia campos que nao aparecem."""
+        try:
+            if self.state() == "iconic":
+                self.deiconify()
+            self._mostrar_painel(True)
+            self.update_idletasks()
+            self.lift()
+        except tk.TclError:
+            pass
+
     def duplicar_nota(self, nota_id):
         """Atalho para cadastrar outra nota do mesmo remetente/sigla: preenche
         o formulário de nova nota com Remetente e Sigla da nota escolhida e
@@ -306,12 +323,14 @@ class EdicaoNotasMixin:
         nota = db.obter_nota(nota_id)
         if nota is None:
             return
+        self._mostrar_formulario_nova_nota()      # janela pequena: abre a "gaveta" do formulario
         self.var_nf.set("")
         self.var_cliente.set(nota["cliente"])
         self.var_ocorrencia.set("")
         self.var_sigla.set(nota["sigla"])
         self._suggestion_var.set("")
-        self.entry_nf.focus_set()
+        self._suggestion_cliente_var.set("")
+        self._focar(self.entry_nf)
 
     def editar_ocorrencia(self, nota_id):
         nota = db.obter_nota(nota_id)

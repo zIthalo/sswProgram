@@ -18,6 +18,10 @@ class RelatoriosMixin:
         from interface.analise.janela import JanelaAnalise
         self._abrir_janela_unica("analise", lambda: JanelaAnalise(self))
 
+    def _abrir_config_atalhos(self):
+        from interface.config_atalhos import JanelaConfigAtalhos
+        self._abrir_janela_unica("atalhos", lambda: JanelaConfigAtalhos(self))
+
     def _atalho_clientes_cnpj(self, event=None):
         self._abrir_clientes_cnpj()
         return "break"

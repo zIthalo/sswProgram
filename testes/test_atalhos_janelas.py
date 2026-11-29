@@ -66,7 +66,7 @@ class TestAtalhosEJanela(BaseTela):
     def test_esc_com_celula_em_edicao_so_cancela_a_edicao(self):
         j = self.abrir_clientes()
         j._editor = (mock.Mock(), None, None, None)
-        self.assertEqual(j._esc(), "break")
+        self.assertEqual(j.ao_esc(), "break")
         self.assertIsNone(j._editor)
         self.assertTrue(j.winfo_exists())
 
@@ -91,8 +91,7 @@ class TestAtalhosEJanela(BaseTela):
             self.skipTest("sem foco de teclado no ambiente de teste")
 
     def test_alt_c_abre_clientes_cnpj_e_nao_duplica(self):
-        self.assertTrue(self.app.bind_all("<Alt-c>"))
-        self.assertTrue(self.app.bind_all("<Alt-C>"))
+        self.assertTrue(self.app.bind_all("<KeyPress>"))        # despachante unico dos atalhos
         self.assertEqual(self.app._atalho_clientes_cnpj(), "break")
         self.app.update()
         j1 = self.app._janelas_unicas["clientes_cnpj"]
@@ -209,8 +208,7 @@ class TestAtalhosEJanela(BaseTela):
 
     def test_ctrl_f_na_janela_foca_a_busca_de_nf(self):
         j = self.abrir_clientes()
-        self.assertEqual(j._focar_busca_nf(), "break")
-        self.assertTrue(j.bind("<Control-f>"))
+        self.assertEqual(j.atalho_buscar_nf(), "break")
 
 
 if __name__ == "__main__":
