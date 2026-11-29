@@ -17,6 +17,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from interface import atalhos_teclado
+from interface.responsivo import AreaRolavel, BarraFluida, quadro_tabela, tabela_com_barras
 from interface import tema
 from nucleo import atalhos
 from interface.busca_nf_cnpj import DialogoAcoesNota, localizar_notas, mensagem_nao_encontrada
@@ -32,7 +33,7 @@ class JanelaClientesCnpj(tk.Toplevel):
         tk.Toplevel.__init__(self, app)
         self.app = app
         self.title("Clientes e CNPJ")
-        app.lembrar_geometria(self, "clientes_cnpj", padrao=(1020, 640), minimo=(640, 460))
+        app.lembrar_geometria(self, "clientes_cnpj", padrao=(1020, 640), minimo=(360, 320))
         self.escopo_atalhos = "clientes"     # ver interface/atalhos_teclado.py
         self.colunas = []
         self.linhas = {}               # iid (str) -> {"id", "valores"}
@@ -49,19 +50,26 @@ class JanelaClientesCnpj(tk.Toplevel):
     # Montagem
     # ------------------------------------------------------------------
     def _montar(self):
-        corpo = ttk.Frame(self, padding=(12, 10, 12, 10))
+        # Todo o conteudo fica numa area rolavel: se a janela ficar menor que o conteudo, aparecem
+        # barras de rolagem em vez de botoes sumirem. A barra de botoes quebra de linha sozinha.
+        self._area = AreaRolavel(self)
+        self._area.pack(fill="both", expand=True)
+        corpo = ttk.Frame(self._area.interior, padding=(12, 10, 12, 10))
         corpo.pack(fill="both", expand=True)
+        self._area.interior.rowconfigure(0, weight=1)
+        self._area.interior.columnconfigure(0, weight=1)
         corpo.rowconfigure(2, weight=1)
         corpo.columnconfigure(0, weight=1)
         self.bind("<Configure>", self._ao_redimensionar, add="+")
 
-        barra = ttk.Frame(corpo)
+        barra = BarraFluida(corpo)
         barra.grid(row=0, column=0, columnspan=2, sticky="ew")
-        # Itens da direita primeiro: se a janela for estreita, sao os da esquerda que cedem
-        # espaco, e Fechar / Buscar NF nunca somem.
-        ttk.Button(barra, text="Fechar", command=self._fechar).pack(side="right")
+        for texto, comando in (("+ Linha", self.nova_linha), ("Excluir linha", self.excluir_linha),
+                               ("▲", lambda: self.mover_linha(-1)), ("▼", lambda: self.mover_linha(1)),
+                               ("+ Coluna", self.nova_coluna), ("Importar Excel...", self.importar),
+                               ("Remover tabela", self.remover_tabela)):
+            barra.adicionar(ttk.Button(barra, text=texto, command=comando, width=3 if texto in "▲▼" else None))
         busca = ttk.Frame(barra)
-        busca.pack(side="right", padx=(8, 12))
         self.lbl_busca_nf = ttk.Label(busca, text="Buscar NF:")
         self.lbl_busca_nf.pack(side="left", padx=(0, 6))
         self.var_busca_nf = tk.StringVar()
@@ -70,12 +78,8 @@ class JanelaClientesCnpj(tk.Toplevel):
         self.entry_busca_nf.bind("<Return>", self.buscar_nf)
         self.entry_busca_nf.bind("<KP_Enter>", self.buscar_nf)
         ttk.Button(busca, text="Buscar", command=self.buscar_nf).pack(side="left", padx=(6, 0))
-        for texto, comando in (("+ Linha", self.nova_linha), ("Excluir linha", self.excluir_linha),
-                               ("▲", lambda: self.mover_linha(-1)), ("▼", lambda: self.mover_linha(1)),
-                               ("+ Coluna", self.nova_coluna), ("Importar Excel...", self.importar),
-                               ("Remover tabela", self.remover_tabela)):
-            b = ttk.Button(barra, text=texto, command=comando, width=3 if texto in "▲▼" else None)
-            b.pack(side="left", padx=(0, 6))
+        barra.adicionar(busca, direita=True)
+        barra.adicionar(ttk.Button(barra, text="Fechar", command=self._fechar), direita=True)
         self.var_filtro = tk.StringVar()
         filtro = ttk.Frame(corpo)
         filtro.grid(row=1, column=1, sticky="e", pady=(6, 6))
@@ -89,13 +93,10 @@ class JanelaClientesCnpj(tk.Toplevel):
                                   foreground=tema.PALETA["suave"], wraplength=700, justify="left")
         self.lbl_dica.grid(row=1, column=0, sticky="w", pady=(6, 6))
 
-        self.tree = ttk.Treeview(corpo, show="headings", selectmode="browse")
-        sy = ttk.Scrollbar(corpo, orient="vertical", command=self.tree.yview)
-        sx = ttk.Scrollbar(corpo, orient="horizontal", command=self.tree.xview)
-        self.tree.configure(yscrollcommand=sy.set, xscrollcommand=sx.set)
-        self.tree.grid(row=2, column=0, sticky="nsew")
-        sy.grid(row=2, column=1, sticky="ns")
-        sx.grid(row=3, column=0, sticky="ew")
+        quadro = quadro_tabela(corpo, altura_linhas=8, largura_min=240)
+        quadro.grid(row=2, column=0, columnspan=2, sticky="nsew")
+        self.tree = ttk.Treeview(quadro, show="headings", selectmode="browse")
+        tabela_com_barras(quadro, self.tree)
         self.tree.bind("<Button-1>", self._clique)
         self.tree.bind("<Double-Button-1>", self._duplo_clique)
         self.tree.bind("<Button-3>", self._menu_contexto)
@@ -104,32 +105,38 @@ class JanelaClientesCnpj(tk.Toplevel):
         # atalho_<acao> abaixo sao chamados por interface/atalhos_teclado.py.
         atalhos_teclado.marcar_escopo(self.tree, "CT")
 
-        # --- nova nota para o cliente selecionado
+        # --- nova nota para o cliente selecionado (campos que quebram de linha em janela estreita)
         caixa = ttk.LabelFrame(corpo, text="Nova nota para o cliente selecionado", padding=(10, 6, 10, 8))
         caixa.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(10, 0))
+        fluida = BarraFluida(caixa, espaco=10, espaco_linhas=6)
+        fluida.pack(fill="x")
         self.var_nota_cliente = tk.StringVar()
         self.var_nota_nf = tk.StringVar()
         self.var_nota_oc = tk.StringVar()
         self.var_nota_sigla = tk.StringVar()
-        campos = (("Cliente", self.var_nota_cliente, None, 30), ("NF", self.var_nota_nf, None, 12),
+        campos = (("Cliente", self.var_nota_cliente, None, 28), ("NF", self.var_nota_nf, None, 12),
                   ("Ocorrência", self.var_nota_oc, "oc", 20), ("Sigla destino", self.var_nota_sigla, "sigla", 12))
-        for c, (rotulo, var, lista, largura) in enumerate(campos):
-            ttk.Label(caixa, text=rotulo).grid(row=0, column=c, sticky="w", padx=(0 if c == 0 else 8, 0))
+        for rotulo, var, lista, largura in campos:
+            quadro_campo = ttk.Frame(fluida)
+            ttk.Label(quadro_campo, text=rotulo).pack(anchor="w")
             if lista:
-                w = ttk.Combobox(caixa, textvariable=var, width=largura)
+                w = ttk.Combobox(quadro_campo, textvariable=var, width=largura)
             else:
-                w = ttk.Entry(caixa, textvariable=var, width=largura)
-            w.grid(row=1, column=c, sticky="ew", padx=(0 if c == 0 else 8, 0))
+                w = ttk.Entry(quadro_campo, textvariable=var, width=largura)
+            w.pack(anchor="w")
+            fluida.adicionar(quadro_campo)
             if lista == "oc":
                 self.combo_oc = w
             elif lista == "sigla":
                 self.combo_sigla = w
             elif rotulo == "NF":
                 self.entry_nf = w
-        caixa.columnconfigure(0, weight=3)
-        caixa.columnconfigure(2, weight=2)
-        self.btn_nota = ttk.Button(caixa, text="Adicionar nota", style="Acento.TButton", command=self.adicionar_nota)
-        self.btn_nota.grid(row=1, column=4, padx=(10, 0))
+        quadro_botao = ttk.Frame(fluida)
+        ttk.Label(quadro_botao, text=" ").pack(anchor="w")
+        self.btn_nota = ttk.Button(quadro_botao, text="Adicionar nota", style="Acento.TButton",
+                                   command=self.adicionar_nota)
+        self.btn_nota.pack(anchor="w")
+        fluida.adicionar(quadro_botao)
         self.entry_nf.bind("<Return>", lambda e: self.adicionar_nota())
         self.combo_sigla.bind("<Return>", lambda e: self.adicionar_nota())
         self._atualizar_listas_nota()

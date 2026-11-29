@@ -128,6 +128,20 @@ class JanelasMixin:
     # ------------------------------------------------------------------
     # ESC fecha as janelas extras
     # ------------------------------------------------------------------
+    def _configurar_encaixe_geral(self):
+        """TODA janela extra (inclusive dialogos) e encaixada na area visivel do monitor quando aparece:
+        nada abre com botoes para fora da tela, qualquer que seja o tamanho do monitor."""
+        self.bind_class("Toplevel", "<Map>", self._ao_aparecer_janela, add="+")
+
+    def _ao_aparecer_janela(self, event):
+        topo = event.widget
+        try:
+            if topo is self or not isinstance(topo, tk.Toplevel) or topo.overrideredirect():
+                return
+            topo.after_idle(self._garantir_visivel, topo)
+        except tk.TclError:
+            pass
+
     def _esc_fecha_janela(self, event=None):
         """Acao "Fechar a janela extra" (Esc por padrao, configuravel). Fecha a janela extra onde
         o usuario esta; na principal, recolhe o formulario (modo compacto) e nunca fecha o

@@ -256,17 +256,20 @@ class GerenciarLista(tk.Toplevel):
         frame = ttk.Frame(self, padding=12)
         frame.pack(fill="both", expand=True)
 
-        self.listbox = tk.Listbox(frame)
-        self.listbox.pack(fill="both", expand=True, pady=(0, 8))
-
+        self.minsize(250, 240)
+        # Botoes e campo sao empacotados primeiro (embaixo): em janela pequena e a lista que encolhe,
+        # nunca os botoes.
+        ttk.Button(frame, text="Remover selecionado", command=self._remover).pack(
+            side="bottom", fill="x", pady=(8, 0))
         linha = ttk.Frame(frame)
-        linha.pack(fill="x")
+        linha.pack(side="bottom", fill="x")
         self.var_novo = tk.StringVar()
+        ttk.Button(linha, text="Adicionar", command=self._adicionar).pack(side="right", padx=(6, 0))
         self.entry_novo = ttk.Entry(linha, textvariable=self.var_novo)
         self.entry_novo.pack(side="left", fill="x", expand=True)
         self.widget_foco = self.entry_novo  # recebe o cursor quando a janela ganha foco
-        ttk.Button(linha, text="Adicionar", command=self._adicionar).pack(side="left", padx=(6, 0))
-        ttk.Button(frame, text="Remover selecionado", command=self._remover).pack(fill="x", pady=(8, 0))
+        self.listbox = tk.Listbox(frame)
+        self.listbox.pack(fill="both", expand=True, pady=(0, 8))
 
         self._recarregar()
         self.transient(master)

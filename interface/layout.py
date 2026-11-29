@@ -221,6 +221,8 @@ class LayoutMixin:
         self._principal.bind("<Configure>", self._ao_mudar_principal)
 
     def _montar_filtro(self):
+        self._largura_filtro_larga = 0     # calculado no fim desta montagem
+        self._filtro_estreito = False
         self._linha_filtro = ttk.Frame(self._topo, style="Barra.TFrame")
         g = self._linha_filtro
         g.pack(fill="x", pady=(6, 0))
@@ -378,11 +380,23 @@ class LayoutMixin:
             self._aplicar_modo(event.width < LARGURA_MIN_PAINEL)
 
     def _ao_mudar_principal(self, event):
+        if not hasattr(self, "_container_lista"):
+            return           # ainda montando a janela (o update_idletasks da medicao dispara Configure)
+        # a linha do filtro quebra assim que seus itens nao cabem (nao so abaixo de um limite fixo)
+        if not self._largura_filtro_larga and not self._filtro_estreito:
+            # medido uma vez, com a linha ainda em uma fileira so: largura que ela precisa
+            self._largura_filtro_larga = sum(w.winfo_reqwidth() for w in (
+                self._lbl_filtro, self.combo_filtro, self.btn_atualizar, self.btn_limpar_filtro,
+                self.btn_copiar_filtradas)) + 6 + 8 + 6 + 6
+        pad = 20 if not self._estreito else 10
+        filtro_estreito = event.width - 2 * pad < self._largura_filtro_larga
+        if filtro_estreito != self._filtro_estreito:
+            self._filtro_estreito = filtro_estreito
+            self._organizar_filtro(filtro_estreito)
         estreito = event.width < LARGURA_ESTREITA
         if estreito == self._estreito:
             return
         self._estreito = estreito
-        self._organizar_filtro(estreito)
         for caixa, rotulo, longo, curto in self._kpi_titulos.values():
             rotulo.configure(text=curto if estreito else longo)
             caixa.configure(padx=8 if estreito else 14)

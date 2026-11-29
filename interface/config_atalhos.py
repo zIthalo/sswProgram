@@ -10,6 +10,7 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 from interface import tema
+from interface.responsivo import BarraFluida, quadro_tabela, tabela_com_barras
 from nucleo import atalhos
 
 
@@ -77,7 +78,7 @@ class JanelaConfigAtalhos(tk.Toplevel):
         tk.Toplevel.__init__(self, app)
         self.app = app
         self.title("Configurar atalhos de teclado")
-        app.lembrar_geometria(self, "config_atalhos", padrao=(900, 620), minimo=(620, 460))
+        app.lembrar_geometria(self, "config_atalhos", padrao=(900, 620), minimo=(340, 340))
         self._montar()
         self._preencher()
         atalhos.on_change(self._preencher)
@@ -90,38 +91,41 @@ class JanelaConfigAtalhos(tk.Toplevel):
         corpo.pack(fill="both", expand=True)
         corpo.rowconfigure(1, weight=1)
         corpo.columnconfigure(0, weight=1)
-        ttk.Label(corpo, text="Escolha uma ação e clique em \"Alterar atalho\" (ou dê dois cliques / Enter) "
-                  "e aperte as teclas que preferir. A mudança vale na hora.",
-                  wraplength=740, justify="left").grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 8))
-        self.arvore = ttk.Treeview(corpo, columns=("atalho", "onde"), selectmode="browse")
+        self._lbl_ajuda = ttk.Label(
+            corpo, text="Escolha uma ação e clique em \"Alterar atalho\" (ou dê dois cliques / Enter) "
+            "e aperte as teclas que preferir. A mudança vale na hora.", justify="left")
+        self._lbl_ajuda.grid(row=0, column=0, sticky="w", pady=(0, 8))
+        quadro = quadro_tabela(corpo, altura_linhas=8, largura_min=260)
+        quadro.grid(row=1, column=0, sticky="nsew")
+        self.arvore = ttk.Treeview(quadro, columns=("atalho", "onde"), selectmode="browse")
         self.arvore.heading("#0", text="Ação")
         self.arvore.heading("atalho", text="Atalho")
         self.arvore.heading("onde", text="Onde vale")
-        self.arvore.column("#0", width=360, stretch=True)
-        self.arvore.column("atalho", width=130, stretch=False)
-        self.arvore.column("onde", width=300, stretch=False)
-        sy = ttk.Scrollbar(corpo, orient="vertical", command=self.arvore.yview)
-        self.arvore.configure(yscrollcommand=sy.set)
-        self.arvore.grid(row=1, column=0, sticky="nsew")
-        sy.grid(row=1, column=1, sticky="ns")
+        self.arvore.column("#0", width=360, minwidth=200, stretch=True)
+        self.arvore.column("atalho", width=130, minwidth=90, stretch=False)
+        self.arvore.column("onde", width=300, minwidth=140, stretch=False)
+        tabela_com_barras(quadro, self.arvore)
         self.arvore.tag_configure("grupo", font=("Segoe UI", 9, "bold"))
         self.arvore.bind("<Double-Button-1>", lambda e: self._alterar())
         self.arvore.bind("<Return>", lambda e: self._alterar() or "break")
 
-        botoes = ttk.Frame(corpo)
-        botoes.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(10, 0))
+        botoes = BarraFluida(corpo)
+        botoes.grid(row=2, column=0, sticky="ew", pady=(10, 0))
         self.btn_alterar = ttk.Button(botoes, text="Alterar atalho...", style="Acento.TButton",
                                       command=self._alterar)
-        self.btn_alterar.pack(side="left")
-        ttk.Button(botoes, text="Sem atalho", command=self._remover).pack(side="left", padx=(8, 0))
-        ttk.Button(botoes, text="Restaurar padrão", command=self._restaurar).pack(side="left", padx=(8, 0))
-        ttk.Button(botoes, text="Fechar", command=self.destroy).pack(side="right")
-        ttk.Button(botoes, text="Restaurar todos os padrões", command=self._restaurar_todos).pack(
-            side="right", padx=(0, 8))
-        ttk.Label(corpo, text="Dentro de campos de texto, as teclas de edição de texto têm prioridade sobre as demais. "
-                  "Setas entre campos do formulário, Tab e Enter dos campos continuam fixos.",
-                  foreground=tema.PALETA["suave"], wraplength=740, justify="left").grid(
-            row=3, column=0, columnspan=2, sticky="w", pady=(10, 0))
+        botoes.adicionar(self.btn_alterar)
+        botoes.adicionar(ttk.Button(botoes, text="Sem atalho", command=self._remover))
+        botoes.adicionar(ttk.Button(botoes, text="Restaurar padrão", command=self._restaurar))
+        botoes.adicionar(ttk.Button(botoes, text="Restaurar todos os padrões", command=self._restaurar_todos),
+                         direita=True)
+        botoes.adicionar(ttk.Button(botoes, text="Fechar", command=self.destroy), direita=True)
+        self._lbl_nota = ttk.Label(
+            corpo, text="Dentro de campos de texto, as teclas de edição de texto têm prioridade sobre as demais. "
+            "Setas entre campos do formulário, Tab e Enter dos campos continuam fixos.",
+            foreground=tema.PALETA["suave"], justify="left")
+        self._lbl_nota.grid(row=3, column=0, sticky="w", pady=(10, 0))
+        corpo.bind("<Configure>", lambda e: [l.configure(wraplength=max(160, e.width - 30))
+                                             for l in (self._lbl_ajuda, self._lbl_nota)])
 
     def _preencher(self):
         try:

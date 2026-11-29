@@ -64,6 +64,7 @@ class App(LayoutMixin, JanelasMixin, ManutencaoMixin, RelatoriosMixin, Formulari
         self._configurar_navegacao_setas()
         self._configurar_atalhos_edicao()
         self._registrar_atalhos()
+        self._configurar_encaixe_geral()
 
         # Verificacao de atualizacao em segundo plano: nao deve atrasar a
         # abertura do sistema nem travar a interface, por isso roda numa

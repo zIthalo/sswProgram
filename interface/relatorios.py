@@ -9,6 +9,7 @@ from tkinter import ttk, messagebox
 from nucleo import database as db
 from nucleo import exportacoes
 from interface.dialogs import confirmar_apagar_historico
+from interface.responsivo import AreaRolavel, BarraFluida
 
 
 class RelatoriosMixin:
@@ -45,7 +46,10 @@ class RelatoriosMixin:
         self._registrar_janela("relatorio", janela)
         janela.title("Relatório")
         janela.geometry("480x760")
-        frame = ttk.Frame(janela, padding=12)
+        janela.minsize(300, 260)
+        area = AreaRolavel(janela)          # janela pequena: rola em vez de esconder os botoes
+        area.pack(fill="both", expand=True)
+        frame = ttk.Frame(area.interior, padding=12)
         frame.pack(fill="both", expand=True)
 
         ttk.Label(frame, text="Notas pendentes de tratativa:",
@@ -157,39 +161,28 @@ class RelatoriosMixin:
         self._registrar_janela("historico", janela)
         janela.title("Histórico")
         janela.geometry("560x620")
-        janela.minsize(420, 400)
+        janela.minsize(320, 360)
         frame = ttk.Frame(janela, padding=12)
         frame.pack(fill="both", expand=True)
 
         ttk.Label(frame, text="Histórico de notas tratadas",
                   font=("Segoe UI", 10, "bold")).pack(anchor="w")
 
-        linha_filtros = ttk.Frame(frame)
+        linha_filtros = BarraFluida(frame, espaco=8, espaco_linhas=6)
         linha_filtros.pack(fill="x", pady=(8, 8))
-        linha_filtros.columnconfigure(1, weight=1)
-        linha_filtros.columnconfigure(3, weight=1)
-        linha_filtros.columnconfigure(5, weight=1)
-
-        ttk.Label(linha_filtros, text="Cliente:").grid(row=0, column=0, sticky="w")
-        var_cliente = tk.StringVar()
-        ttk.Entry(linha_filtros, textvariable=var_cliente).grid(row=0, column=1, padx=4, sticky="ew")
-
-        ttk.Label(linha_filtros, text="Sigla:").grid(row=0, column=2, sticky="w")
-        var_sigla = tk.StringVar()
-        ttk.Entry(linha_filtros, textvariable=var_sigla, width=10).grid(row=0, column=3, padx=4, sticky="ew")
-
-        ttk.Label(linha_filtros, text="NF:").grid(row=0, column=4, sticky="w")
-        var_nf = tk.StringVar()
-        ttk.Entry(linha_filtros, textvariable=var_nf, width=10).grid(row=0, column=5, padx=4, sticky="ew")
-
-        ttk.Button(linha_filtros, text="Limpar filtros",
-                   command=lambda: (var_cliente.set(""), var_sigla.set(""), var_nf.set(""))
-                   ).grid(row=1, column=0, columnspan=3, sticky="w", pady=(6, 0))
-        ttk.Button(linha_filtros, text="Exportar histórico (CSV/Excel)",
-                   command=lambda: self._exportar_csv(
-                       "Exportar histórico", "historico_sac.csv",
-                       exportacoes.exportar_historico_csv, janela)
-                   ).grid(row=1, column=3, columnspan=3, sticky="e", pady=(6, 0))
+        var_cliente, var_sigla, var_nf = tk.StringVar(), tk.StringVar(), tk.StringVar()
+        for rotulo, var, largura in (("Cliente:", var_cliente, 22), ("Sigla:", var_sigla, 9), ("NF:", var_nf, 10)):
+            campo = ttk.Frame(linha_filtros)
+            ttk.Label(campo, text=rotulo).pack(side="left", padx=(0, 4))
+            ttk.Entry(campo, textvariable=var, width=largura).pack(side="left")
+            linha_filtros.adicionar(campo)
+        linha_filtros.adicionar(ttk.Button(
+            linha_filtros, text="Limpar filtros",
+            command=lambda: (var_cliente.set(""), var_sigla.set(""), var_nf.set(""))))
+        linha_filtros.adicionar(ttk.Button(
+            linha_filtros, text="Exportar histórico (CSV/Excel)",
+            command=lambda: self._exportar_csv("Exportar histórico", "historico_sac.csv",
+                                               exportacoes.exportar_historico_csv, janela)), direita=True)
 
         canvas = tk.Canvas(frame, highlightthickness=0)
         scrollbar = ttk.Scrollbar(frame, orient="vertical", command=canvas.yview)
@@ -228,10 +221,22 @@ class RelatoriosMixin:
             for h in registros:
                 self._criar_label_historico(interior, h, wraplength=480).pack(anchor="w", pady=2)
 
+        def ajustar_quebra(event=None):
+            """Os textos dos registros quebram conforme a largura atual da janela."""
+            largura = max(150, canvas.winfo_width() - 30)
+            for w in interior.winfo_children():
+                try:
+                    w.configure(wraplength=largura)
+                except tk.TclError:
+                    pass
+
+        canvas.bind("<Configure>", ajustar_quebra, add="+")
         for var in (var_cliente, var_sigla, var_nf):
             var.trace_add("write", atualizar)
+            var.trace_add("write", lambda *a: janela.after_idle(ajustar_quebra))
 
         atualizar()
+        ajustar_quebra()
 
     def _formatar_linha_historico(self, h):
         morosidade_txt = {"unidade": "Unidade", "cliente": "Cliente", "nenhum": "Sem morosidade"}
@@ -269,6 +274,7 @@ class RelatoriosMixin:
         self._registrar_janela(chave, janela, pai)
         janela.title(titulo)
         janela.geometry("480x360")
+        janela.minsize(280, 220)
         frame = ttk.Frame(janela, padding=12)
         frame.pack(fill="both", expand=True)
         ttk.Label(frame, text=titulo, font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(0, 8))
@@ -283,6 +289,15 @@ class RelatoriosMixin:
         scrollbar.pack(side="right", fill="y")
         self._registrar_rolagem(janela, canvas)
 
+        def ajustar_quebra(event=None):
+            largura = max(150, canvas.winfo_width() - 30)
+            for w in interior.winfo_children():
+                try:
+                    w.configure(wraplength=largura)
+                except tk.TclError:
+                    pass
+
+        canvas.bind("<Configure>", ajustar_quebra, add="+")
         if not registros:
             ttk.Label(interior, text="Nenhum registro encontrado.").pack(anchor="w")
             return

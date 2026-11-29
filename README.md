@@ -715,3 +715,9 @@ atualização repetidamente.
   banco cliente/servidor (ex. PostgreSQL) — a camada `nucleo/database.py` foi escrita
   de forma isolada exatamente para facilitar essa troca no futuro, sem
   precisar alterar a interface gráfica.
+
+## Responsividade das telas
+Todas as janelas se adaptam ao tamanho disponível: botões e campos quebram de linha (`BarraFluida`),
+tabelas têm barras de rolagem própria e, quando o conteúdo não cabe, a janela ganha rolagem (`AreaRolavel`)
+em vez de esconder controles. Toda janela nova é encaixada na área visível do monitor.
+Teste: `python -m unittest testes.test_responsividade`.
