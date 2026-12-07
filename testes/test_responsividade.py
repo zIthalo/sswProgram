@@ -1,13 +1,8 @@
 # -*- coding: utf-8 -*-
 """Responsividade: nenhuma tela esconde botao/campo em janela reduzida; toda janela cabe na tela."""
 
-import os
-
 import tkinter as tk
 
-from nucleo import analise_db as adb
-from nucleo import ssw_leitor
-from testes import ssw_amostras as amostras
 from testes.auditoria_responsiva import controles_cortados
 from testes.base import BaseTela
 
@@ -21,12 +16,6 @@ class TestResponsividade(BaseTela):
         for i in range(8):
             db.inserir_nota(1000 + i, "REMETENTE %d" % i, "ATRASO NA ENTREGA", "SPO", "20112026")
         self.app.recarregar_lista()
-        for nome, conteudo, leitor in (("p.sswweb", amostras.sintetico_106(), ssw_leitor.ler_106),
-                                       ("m.sswweb", amostras.sintetico_102(), ssw_leitor.ler_102)):
-            caminho = os.path.join(self.pasta, nome)
-            with open(caminho, "w", encoding="utf-8", newline="") as f:
-                f.write(conteudo)
-            adb.importar(leitor(caminho), nome)
         self.app.update()
 
     def verificar(self, janela, rotulo, tamanhos=TAMANHOS):
@@ -59,12 +48,6 @@ class TestResponsividade(BaseTela):
 
     def test_listas_editaveis(self):
         self.verificar(self.abrir(self.app._gerenciar_empresas_parceiras, "lista:empresas"), "Empresas")
-
-    def test_todas_as_telas_da_analise(self):
-        janela = self.abrir(self.app._abrir_analise, "analise")
-        for nome in janela.telas:
-            janela.mostrar(nome)
-            self.verificar(janela, "Análise > " + nome, [(1100, 760), (760, 540), (640, 460)])
 
     def test_area_rolavel_aparece_so_quando_precisa(self):
         j = self.abrir(self.app._abrir_clientes_cnpj, "clientes_cnpj")

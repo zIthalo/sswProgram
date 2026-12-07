@@ -147,3 +147,36 @@ def kwargs_texto():
 def estilo_frame():
     """Nome do estilo ttk para os frames dos blocos de nota."""
     return "Nota.TFrame" if obter()["cor_fundo"] else "TFrame"
+
+
+# ----------------------------------------------------------------------------
+# Tema claro / escuro (arquivo proprio: "Restaurar padrao de fabrica" das cores das notas
+# nao mexe na escolha do tema, e vice-versa)
+# ----------------------------------------------------------------------------
+NOME_ARQUIVO_TEMA = "config_tema.json"
+MODOS_TEMA = ("claro", "escuro")
+
+
+def caminho_arquivo_tema():
+    return os.path.join(os.path.dirname(db.get_db_path()), NOME_ARQUIVO_TEMA)
+
+
+def modo_tema():
+    """Ultimo tema escolhido ('claro' se nunca escolheu ou se o arquivo estiver invalido)."""
+    try:
+        with open(caminho_arquivo_tema(), "r", encoding="utf-8") as f:
+            modo = json.load(f).get("modo")
+    except (OSError, ValueError, AttributeError):
+        return "claro"
+    return modo if modo in MODOS_TEMA else "claro"
+
+
+def salvar_modo_tema(modo):
+    if modo not in MODOS_TEMA:
+        return False
+    try:
+        with open(caminho_arquivo_tema(), "w", encoding="utf-8") as f:
+            json.dump({"modo": modo}, f)
+        return True
+    except OSError:
+        return False

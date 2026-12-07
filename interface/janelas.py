@@ -12,6 +12,8 @@ Regras de janelas secundarias da aplicacao:
 
 import tkinter as tk
 
+from interface import tema
+
 from nucleo import posicao_janela
 
 
@@ -139,6 +141,8 @@ class JanelasMixin:
             if topo is self or not isinstance(topo, tk.Toplevel) or topo.overrideredirect():
                 return
             topo.after_idle(self._garantir_visivel, topo)
+            if tema.eh_escuro():
+                topo.after_idle(tema.barra_de_titulo, topo)
         except tk.TclError:
             pass
 

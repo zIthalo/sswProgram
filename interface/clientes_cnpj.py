@@ -17,6 +17,8 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from interface import atalhos_teclado
+from interface import sugestoes
+from interface.sugestoes import CampoSugestoes
 from interface.responsivo import AreaRolavel, BarraFluida, quadro_tabela, tabela_com_barras
 from interface import tema
 from nucleo import atalhos
@@ -124,6 +126,7 @@ class JanelaClientesCnpj(tk.Toplevel):
             else:
                 w = ttk.Entry(quadro_campo, textvariable=var, width=largura)
             w.pack(anchor="w")
+            sugestoes.instalar_edicao(w)          # Ctrl+Z/Y, apagar palavra, Ctrl+A... dentro do campo
             fluida.adicionar(quadro_campo)
             if lista == "oc":
                 self.combo_oc = w
@@ -131,6 +134,7 @@ class JanelaClientesCnpj(tk.Toplevel):
                 self.combo_sigla = w
             elif rotulo == "NF":
                 self.entry_nf = w
+        self.campo_oc = CampoSugestoes(self.combo_oc, db.listar_tipos_ocorrencia)
         quadro_botao = ttk.Frame(fluida)
         ttk.Label(quadro_botao, text=" ").pack(anchor="w")
         self.btn_nota = ttk.Button(quadro_botao, text="Adicionar nota", style="Acento.TButton",
@@ -245,7 +249,7 @@ class JanelaClientesCnpj(tk.Toplevel):
         self.entry_nf.focus_set()
 
     def _atualizar_listas_nota(self):
-        self.combo_oc["values"] = db.listar_tipos_ocorrencia()
+        self.campo_oc.atualizar_valores()
         self.combo_sigla["values"] = db.listar_empresas_parceiras()
 
     # ------------------------------------------------------------------

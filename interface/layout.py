@@ -17,6 +17,8 @@ from tkinter import ttk
 
 from interface import atalhos_teclado
 from interface import tema
+from interface.sugestoes import CampoSugestoes
+from nucleo import database as db
 from interface.nota_block import dias_em_tratativas
 
 LARGURA_LATERAL = 290
@@ -229,8 +231,11 @@ class LayoutMixin:
         self._lbl_filtro = ttk.Label(g, text="Ocorrência", style="Barra.TLabel")
         self.var_filtro = tk.StringVar(value=self.OPCAO_TODAS)
         self.combo_filtro = ttk.Combobox(g, textvariable=self.var_filtro, width=24, state="normal")
-        self.combo_filtro.bind("<KeyRelease>", self._filtrar_combo_ocorrencias)
         self.combo_filtro.bind("<Return>", self._aplicar_filtro_digitado)
+        # digitar mostra sugestoes (Enter confirma); a seta continua abrindo a lista COMPLETA
+        self.campo_filtro = CampoSugestoes(self.combo_filtro, db.listar_ocorrencias_em_uso,
+                                           ao_confirmar=lambda t: self._aplicar_filtro_digitado(),
+                                           primeiro_fixo=self.OPCAO_TODAS)
         self.combo_filtro.bind("<<ComboboxSelected>>", lambda e: self.recarregar_lista(resetar_scroll=True))
         self.btn_atualizar = ttk.Button(g, text="Atualizar", command=self.atalho_atualizar_lista)
         self.btn_limpar_filtro = ttk.Button(g, text="Limpar filtro", command=self._limpar_filtro)
@@ -319,7 +324,7 @@ class LayoutMixin:
         self._kpis["agendadas"].configure(text=str(sum(1 for n in notas if n["agendamento_data"])))
         criticas = sum(1 for n in notas if dias_em_tratativas(n["criado_em"]) > 7)
         self._kpis["criticas"].configure(text=str(criticas),
-                                         foreground="#DC2626" if criticas else tema.PALETA["texto"])
+                                         foreground=tema.PALETA["perigo"] if criticas else tema.PALETA["texto"])
 
     def _recarregar_lista_impl(self, resetar_scroll=False):
         super()._recarregar_lista_impl(resetar_scroll)

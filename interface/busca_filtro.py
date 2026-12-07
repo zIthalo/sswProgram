@@ -206,19 +206,7 @@ class BuscaFiltroMixin:
         """O combobox mostra apenas as ocorrências que realmente existem entre
         as notas ativas no momento (ex.: se não houver nenhuma nota de
         Agendamento, essa opção não aparece)."""
-        valores = [self.OPCAO_TODAS] + db.listar_ocorrencias_em_uso()
-        self.combo_filtro["values"] = valores
-
-    def _filtrar_combo_ocorrencias(self, event=None):
-        """Enquanto o usuario digita, estreita as opcoes do combobox de filtro
-        para agilizar a localizacao do tipo de ocorrencia desejado."""
-        if event is not None and event.keysym in ("Return", "Up", "Down", "Tab"):
-            return
-        texto = self.var_filtro.get().strip().lower()
-        tipos = [self.OPCAO_TODAS] + db.listar_ocorrencias_em_uso()
-        if texto:
-            tipos = [t for t in tipos if texto in t.lower()]
-        self.combo_filtro["values"] = tipos
+        self.campo_filtro.atualizar_valores()      # lista completa da seta: "Todas" e depois A-Z
 
     def _aplicar_filtro_digitado(self, event=None):
         """Ao pressionar Enter no filtro, resolve o texto digitado para um tipo

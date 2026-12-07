@@ -23,38 +23,11 @@ Na primeira execução, o sistema cria automaticamente o arquivo `sac_logistica.
 (SQLite) na mesma pasta do programa, já com as categorias oficiais de ocorrência
 e sem empresas parceiras (cadastre as suas em **Cadastros → Empresas parceiras**).
 
-## Análise de Desempenho Logístico (menu "Análise de desempenho")
-
-Módulo para analisar o desempenho de clientes e destinos a partir de relatórios do SSW, relacionando
-os números com as ocorrências e tratativas do SAC. Ele só cria tabelas **novas** no banco (com backup
-automático antes, na primeira vez que é aberto) e **nunca altera** notas, tratativas ou histórico.
-
-**Como usar**
-1. Abra **Análise de desempenho** e clique em **Importar relatórios SSW**.
-2. Escolha um ou mais arquivos: **SSW 106** (Performance de entregas) e/ou **SSW 102** (Mercadorias não
-   entregues), em `.sswweb` ou `.csv`. O sistema reconhece o tipo sozinho, mostra um resumo e só importa
-   depois de você confirmar.
-3. Navegue pelas telas: Visão geral, Clientes, Cidades, Causas e evidências, Ações corretivas e Relatórios.
-
-**Regras de segurança dos dados**
-- O mesmo arquivo nunca é importado duas vezes. Um arquivo diferente para o mesmo cliente e período pede
-  a sua decisão; se você substituir, a importação antiga **continua guardada**, só deixa de contar.
-- Períodos que se cruzam são mantidos, com aviso. Percentuais **nunca são somados**: ao reunir períodos,
-  o sistema soma as quantidades e recalcula (performance = no prazo / (entregues - atraso do cliente)).
-- Cada importação guarda arquivo, tipo, cliente, período, data/hora, usuário e quantos registros foram
-  lidos, importados e ignorados. Cada arquivo SSW 102 é uma "foto" preservada para acompanhar mudanças.
-- A causa do atraso é uma **sugestão** com grau de confiança: *Comprovado* (pendência registrada no SSW),
-  *Provável* (indício em ocorrência ou tratativa) ou *Sem evidência suficiente*. Você pode corrigir;
-  a classificação original, a nova, a justificativa, a data e o usuário ficam guardados.
-- Os PDFs (individual e consolidado) têm relatório executivo + anexo técnico e ficam na pasta
-  `relatorios_pdf`, ao lado do banco. O visual e os textos vêm de um modelo versionado no banco
-  (`analise_modelos_relatorio`), sem depender de mudar o código.
-
-**Limitações conhecidas**
-- Indicadores do SSW 106 são do conjunto de CT-es do cliente; o relatório avisa que não provam o atraso
-  de um CT-e isolado.
-- O nome da cidade do SSW 102 precisa coincidir com o do SSW 106 para cruzar os dois.
-- Não há sincronização entre usuários: cada computador usa o seu próprio banco.
+## Análise de desempenho (suspensa) e monitoramento pelo SSW 102
+A análise de desempenho (relatório SSW 106, indicadores, gráficos, comparações e PDFs) foi **suspensa**
+e retirada do sistema; as tabelas antigas continuam no banco, intactas, e a funcionalidade pode ser
+retomada no futuro. O foco agora é o **monitoramento diário pelo relatório SSW 102** (mercadorias não
+entregues): leitor em `nucleo/ssw_leitor.py` e banco das importações em `nucleo/ssw_db.py`.
 
 ## Gerando um .exe para Windows (opcional)
 
@@ -202,7 +175,7 @@ testes/                  testes automáticos (ver item 38) + capturar_tela.py (i
   campos e o Esc dentro de caixas de diálogo.
 - **Nova nota para o mesmo remetente/sigla** (botão direito na nota) abre o formulário mesmo com a janela
   pequena/num canto da tela (modo compacto), em vez de preencher campos escondidos.
-- **Esc** (padrão; configurável) fecha qualquer janela extra (Clientes e CNPJ, Relatório, Histórico, Análise, diálogos...).
+- **Esc** (padrão; configurável) fecha qualquer janela extra (Clientes e CNPJ, Relatório, Histórico, diálogos...).
   A janela principal nunca fecha por Esc; numa célula em edição, o Esc só cancela a edição.
 - **Alt+C** abre (ou traz para a frente) a tela **Clientes e CNPJ** de qualquer lugar do sistema.
 - Em **Clientes e CNPJ**, **Ctrl+F** vai ao campo *Buscar NF*. Se a NF já foi inserida, abre a lista de
@@ -721,3 +694,8 @@ Todas as janelas se adaptam ao tamanho disponível: botões e campos quebram de 
 tabelas têm barras de rolagem própria e, quando o conteúdo não cabe, a janela ganha rolagem (`AreaRolavel`)
 em vez de esconder controles. Toda janela nova é encaixada na área visível do monitor.
 Teste: `python -m unittest testes.test_responsividade`.
+
+## Tema claro/escuro, sugestões e navegação por teclado
+- **Editar → Aparência**: cores/negrito das notas e **Tema claro / Tema escuro** (troca na hora; a escolha fica em `config_tema.json`, ao lado do banco). Todas as cores vêm de `interface/tema.py`.
+- **Sugestões de ocorrência** (filtro da tela inicial e cadastro em Clientes e CNPJ): digitar mostra sugestões em ordem alfabética, Enter confirma, a seta abre a lista completa. Dentro de campos de texto, Ctrl+A/C/V/X/Z/Y, Ctrl+Backspace/Delete, Home/End e Shift+setas são de edição.
+- **Teclado nos botões**: Tab/Shift+Tab, Enter e Espaço acionam, setas andam entre botões do mesmo grupo (`interface/navegacao.py`).

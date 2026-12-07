@@ -8,17 +8,12 @@ from tkinter import ttk, messagebox
 
 from nucleo import database as db
 from nucleo import exportacoes
+from interface import tema
 from interface.dialogs import confirmar_apagar_historico
 from interface.responsivo import AreaRolavel, BarraFluida
 
 
 class RelatoriosMixin:
-    def _abrir_analise(self):
-        """Modulo de Analise de Desempenho Logistico (SSW 102/106). So cria as suas tabelas novas
-        (com backup antes) quando e aberto pela primeira vez."""
-        from interface.analise.janela import JanelaAnalise
-        self._abrir_janela_unica("analise", lambda: JanelaAnalise(self))
-
     def _abrir_config_atalhos(self):
         from interface.config_atalhos import JanelaConfigAtalhos
         self._abrir_janela_unica("atalhos", lambda: JanelaConfigAtalhos(self))
@@ -87,7 +82,7 @@ class RelatoriosMixin:
                   font=("Segoe UI", 10, "bold")).pack(anchor="w")
         for sigla, total in dados["siglas_mais_ocorrencias"]:
             lbl = tk.Label(frame, text="  %s — %d ocorrência(s)" % (sigla, total),
-                            fg="#0645AD", cursor="hand2")
+                            fg=tema.PALETA["link"], cursor="hand2")
             lbl.pack(anchor="w")
             lbl.bind("<Button-1>", lambda e, s=sigla: self._mostrar_detalhes_historico(
                 "Notas da unidade %s (mais ocorrências)" % s,
@@ -106,7 +101,7 @@ class RelatoriosMixin:
                   font=("Segoe UI", 10, "bold")).pack(anchor="w")
         for sigla, total in dados["unidades_mais_morosas"]:
             lbl = tk.Label(frame, text="  %s — %d vez(es)" % (sigla, total),
-                            fg="#0645AD", cursor="hand2")
+                            fg=tema.PALETA["link"], cursor="hand2")
             lbl.pack(anchor="w")
             lbl.bind("<Button-1>", lambda e, s=sigla: self._mostrar_detalhes_historico(
                 "Notas da unidade %s (mais morosa)" % s,
@@ -119,7 +114,7 @@ class RelatoriosMixin:
                   font=("Segoe UI", 10, "bold")).pack(anchor="w")
         for cliente, total in dados["clientes_mais_morosos"]:
             lbl = tk.Label(frame, text="  %s — %d vez(es)" % (cliente, total),
-                            fg="#0645AD", cursor="hand2")
+                            fg=tema.PALETA["link"], cursor="hand2")
             lbl.pack(anchor="w")
             lbl.bind("<Button-1>", lambda e, c=cliente: self._mostrar_detalhes_historico(
                 "Notas do cliente %s (mais moroso)" % c,

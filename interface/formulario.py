@@ -11,6 +11,7 @@ from nucleo import database as db
 from nucleo import dateutils
 from nucleo import occorrencias as occ
 from interface import atalhos_teclado
+from interface import sugestoes
 from interface.nota_block import NotaBlock
 
 
@@ -27,7 +28,7 @@ class FormularioMixin:
         ordem = [
             self.entry_nf, self.entry_cliente, self.entry_oc, self.combo_sigla,
             self.btn_adicionar, self.entry_busca, self.btn_buscar, self.combo_filtro,
-            self.btn_limpar_filtro,
+            self.btn_atualizar, self.btn_limpar_filtro, self.btn_copiar_filtradas,
         ]
 
         def mover(indice, direcao):
@@ -53,69 +54,10 @@ class FormularioMixin:
             self._instalar_atalhos_edicao(campo)
 
     def _instalar_atalhos_edicao(self, widget):
-        widget._undo_stack = []
-        widget._redo_stack = []
-        widget._ultimo_valor_undo = widget.get()
+        sugestoes.instalar_edicao(widget)
 
-        def registrar_mudanca(event=None):
-            atual = widget.get()
-            if atual != widget._ultimo_valor_undo:
-                widget._undo_stack.append(widget._ultimo_valor_undo)
-                if len(widget._undo_stack) > 100:
-                    widget._undo_stack.pop(0)
-                widget._redo_stack.clear()
-                widget._ultimo_valor_undo = atual
-
-        def desfazer(event=None):
-            if widget._undo_stack:
-                atual = widget.get()
-                widget._redo_stack.append(atual)
-                anterior = widget._undo_stack.pop()
-                widget.delete(0, tk.END)
-                widget.insert(0, anterior)
-                widget._ultimo_valor_undo = anterior
-            return "break"
-
-        def refazer(event=None):
-            if widget._redo_stack:
-                atual = widget.get()
-                widget._undo_stack.append(atual)
-                proximo = widget._redo_stack.pop()
-                widget.delete(0, tk.END)
-                widget.insert(0, proximo)
-                widget._ultimo_valor_undo = proximo
-            return "break"
-
-        widget.bind("<KeyRelease>", registrar_mudanca, add="+")
-        atalhos_teclado.ligar_campo(widget, {
-            "desfazer_texto": desfazer, "refazer_texto": refazer,
-            "apagar_palavra_anterior": self._excluir_palavra_anterior,
-            "apagar_palavra_seguinte": self._excluir_palavra_seguinte})
-
-    def _excluir_palavra_anterior(self, event):
-        widget = event.widget
-        texto = widget.get()
-        pos = widget.index(tk.INSERT)
-        i = pos
-        while i > 0 and texto[i - 1] == " ":
-            i -= 1
-        while i > 0 and texto[i - 1] != " ":
-            i -= 1
-        widget.delete(i, pos)
-        return "break"
-
-    def _excluir_palavra_seguinte(self, event):
-        widget = event.widget
-        texto = widget.get()
-        pos = widget.index(tk.INSERT)
-        n = len(texto)
-        i = pos
-        while i < n and texto[i] == " ":
-            i += 1
-        while i < n and texto[i] != " ":
-            i += 1
-        widget.delete(pos, i)
-        return "break"
+    _excluir_palavra_anterior = staticmethod(sugestoes.excluir_palavra_anterior)
+    _excluir_palavra_seguinte = staticmethod(sugestoes.excluir_palavra_seguinte)
 
     def _limpar_formulario(self, focar=True):
         """Esvazia todos os campos do formulario de nova nota (e as sugestoes)."""

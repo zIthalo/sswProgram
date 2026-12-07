@@ -10,6 +10,7 @@ from datetime import datetime
 from nucleo import busca
 from nucleo import database as db
 from nucleo import dateutils
+from interface import tema
 from interface.nota_block import NotaBlock
 
 
@@ -252,6 +253,6 @@ class ListaNotasMixin:
         popup = tk.Toplevel(self)
         popup.overrideredirect(True)
         popup.geometry("+%d+%d" % (x + 10, y + 10))
-        tk.Label(popup, text=texto, background="#333", foreground="white", padx=6, pady=3).pack()
+        tk.Label(popup, text=texto, background=tema.PALETA["dica_fundo"], foreground=tema.PALETA["dica_texto"], padx=6, pady=3).pack()
         self.after(1000, popup.destroy)
 

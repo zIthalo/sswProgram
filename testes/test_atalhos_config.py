@@ -104,7 +104,7 @@ class TestAtalhosNaTela(BaseTela):
         self.app.var_nf.set("123")
         self.tecla(self.app.entry_busca, "<Control-n>")
         self.assertEqual(self.app.var_nf.get(), "123")
-        self.tecla(self.app.entry_busca, "<Control-a>")
+        self.tecla(self.app.canvas, "<Control-a>")          # fora de campo de texto: Nova nota
         self.assertEqual(self.app.var_nf.get(), "")
 
     def test_trocar_atalho_vale_na_hora_e_reescreve_os_textos(self):

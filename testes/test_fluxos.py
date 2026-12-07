@@ -208,12 +208,22 @@ class TestAtalhosGlobais(BaseTela):
     def test_ctrl_a_limpa_formulario_e_foca_nf(self):
         self.app.var_nf.set("123")
         self.app.var_cliente.set("ACME")
+        self.app.canvas.focus_force()                  # fora de campo de texto (ex.: a lista de notas)
+        self.app.update()
+        self.app.canvas.event_generate("<Control-a>")
+        self.app.update()
+        self.assertEqual((self.app.var_nf.get(), self.app.var_cliente.get()), ("", ""))
+        self.assertIs(self.app.focus_get(), self.app.entry_nf)
+
+    def test_ctrl_a_dentro_de_campo_de_texto_seleciona_tudo(self):
+        self.app.var_nf.set("123")
+        self.app.var_busca.set("ABC DEF")
         self.app.entry_busca.focus_force()
         self.app.update()
         self.app.entry_busca.event_generate("<Control-a>")
         self.app.update()
-        self.assertEqual((self.app.var_nf.get(), self.app.var_cliente.get()), ("", ""))
-        self.assertIs(self.app.focus_get(), self.app.entry_nf)
+        self.assertEqual(self.app.entry_busca.selection_get(), "ABC DEF")
+        self.assertEqual(self.app.var_nf.get(), "123")      # nao limpou o formulario
 
     def test_ctrl_f_foca_busca(self):
         self.app.entry_nf.focus_force()

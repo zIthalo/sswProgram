@@ -78,6 +78,22 @@ def _funcao_da_acao(acao_id, widget, topo):
     return funcao
 
 
+EDICAO_NATIVA = {"Ctrl+A", "Ctrl+C", "Ctrl+V", "Ctrl+X"}
+_CLASSES_CAMPO = {"Entry", "TEntry", "TCombobox", "Spinbox", "TSpinbox"}
+
+
+def _eh_campo_editavel(widget):
+    classe = widget.winfo_class()
+    if classe in _CLASSES_CAMPO:
+        return True
+    if classe == "Text":                       # caixas de texto editaveis (as notas sao so leitura)
+        try:
+            return str(widget.cget("state")) == "normal"
+        except tk.TclError:
+            return False
+    return False
+
+
 def despachar(event):
     widget = event.widget
     if not hasattr(widget, "winfo_toplevel"):
@@ -86,9 +102,22 @@ def despachar(event):
     if chave is None:
         return None
     ids = atalhos.acoes_da_chave(chave)
+    if chave in EDICAO_NATIVA and _eh_campo_editavel(widget):
+        # Dentro de um campo de texto, Ctrl+A/C/V/X sao de EDICAO (selecionar tudo, copiar, colar,
+        # recortar): nenhuma acao do sistema (ex.: "Nova nota" em Ctrl+A) pode tomar essas teclas.
+        ids = [i for i in ids if "texto" in atalhos.POR_ID[i].escopos]
+        if not ids:
+            if chave == "Ctrl+A":
+                from interface.sugestoes import selecionar_tudo
+                return selecionar_tudo(widget)
+            return None                       # copiar/colar/recortar: o proprio Tk faz
     if not ids:
         return None
     situacoes, topo = _situacoes(widget)
+    if "X" in situacoes:
+        # dentro de um campo de texto, as acoes de EDICAO (desfazer o texto, apagar palavra...) vem antes
+        # das acoes da janela (ex.: Ctrl+Z "Desfazer ultima alteracao" so vale se o campo nao tem o que desfazer)
+        ids = sorted(ids, key=lambda i: "texto" not in atalhos.POR_ID[i].escopos)
     for acao_id in ids:
         escopos = atalhos.POR_ID[acao_id].escopos
         if not any(_LETRA_ESCOPO[e] in situacoes for e in escopos):

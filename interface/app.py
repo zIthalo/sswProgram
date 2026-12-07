@@ -13,6 +13,7 @@ from nucleo import database as db
 from nucleo.desfazer import PilhaDesfazer
 from nucleo import versao
 from interface import atalhos_teclado
+from interface import navegacao
 from interface import tema
 from interface.icone import aplicar_icone
 from interface.dialogs import JanelaAparencia
@@ -42,6 +43,7 @@ class App(LayoutMixin, JanelasMixin, ManutencaoMixin, RelatoriosMixin, Formulari
         self.pilha_desfazer = PilhaDesfazer()
         db.init_db()
         aparencia.carregar()
+        tema.definir_modo(aparencia.modo_tema())      # ultimo tema escolhido (claro por padrao)
         self._aplicar_estilos_aparencia()
 
         self._canvas_rolagem = {}  # janela secundaria -> canvas rolavel dela (ver _registrar_rolagem)
@@ -65,6 +67,7 @@ class App(LayoutMixin, JanelasMixin, ManutencaoMixin, RelatoriosMixin, Formulari
         self._configurar_atalhos_edicao()
         self._registrar_atalhos()
         self._configurar_encaixe_geral()
+        navegacao.instalar(self)
 
         # Verificacao de atualizacao em segundo plano: nao deve atrasar a
         # abertura do sistema nem travar a interface, por isso roda numa
@@ -173,6 +176,15 @@ class App(LayoutMixin, JanelasMixin, ManutencaoMixin, RelatoriosMixin, Formulari
         item(m_editar, "atualizar", "Atualizar lista", self.atalho_atualizar_lista)
         m_editar.add_separator()
         m_editar.add_command(label="Configurar atalhos de teclado...", command=self._abrir_config_atalhos)
+        m_aparencia = tk.Menu(m_editar, tearoff=0)
+        m_aparencia.add_command(label="Cores e negrito das notas...", command=self._abrir_aparencia)
+        m_aparencia.add_separator()
+        self.var_tema = tk.StringVar(value=tema.MODO)
+        m_aparencia.add_radiobutton(label="Tema claro", variable=self.var_tema, value="claro",
+                                    command=lambda: self.trocar_tema("claro"))
+        m_aparencia.add_radiobutton(label="Tema escuro", variable=self.var_tema, value="escuro",
+                                    command=lambda: self.trocar_tema("escuro"))
+        m_editar.add_cascade(label="Aparência", menu=m_aparencia)
         barra.add_cascade(label="Editar", menu=m_editar)
 
         m_cadastros = tk.Menu(barra, tearoff=0)
@@ -184,13 +196,11 @@ class App(LayoutMixin, JanelasMixin, ManutencaoMixin, RelatoriosMixin, Formulari
                                  command=self._gerenciar_clientes)
         barra.add_cascade(label="Cadastros", menu=m_cadastros)
 
-        barra.add_command(label="Aparência", command=self._abrir_aparencia)
         m_relatorio = tk.Menu(barra, tearoff=0)
         m_relatorio.add_command(label="Relatório de morosidade", command=self._abrir_relatorio)
         item(m_relatorio, "clientes_cnpj", "Clientes e CNPJ", self._abrir_clientes_cnpj)
         barra.add_cascade(label="Relatório", menu=m_relatorio)
         barra.add_command(label="Histórico", command=self._abrir_historico)
-        barra.add_command(label="Análise de desempenho", command=self._abrir_analise)
         barra.add_command(label="Sobre", command=self._abrir_sobre)
 
         self.config(menu=barra)
@@ -202,6 +212,19 @@ class App(LayoutMixin, JanelasMixin, ManutencaoMixin, RelatoriosMixin, Formulari
         """Tema visual (cores, fonte e estilos ttk). As cores/negrito escolhidos em "Aparência"
         sao aplicados pelos proprios cartoes de nota (ver NotaBlock)."""
         tema.aplicar(self)
+
+    def trocar_tema(self, modo):
+        """Troca o tema (claro/escuro) na hora, em todas as janelas abertas, e guarda a escolha."""
+        if modo == tema.MODO:
+            return
+        antes = tema.definir_modo(modo)
+        tema.aplicar(self)
+        tema.reaplicar_cores(self, antes)
+        self.var_tema.set(modo)
+        if not aparencia.salvar_modo_tema(modo):
+            messagebox.showwarning("Aparência", "Não foi possível gravar a escolha do tema; ela vale só "
+                                   "até fechar o sistema.", parent=self)
+        self.recarregar_lista()
 
     def _abrir_aparencia(self):
         if getattr(self, "_aparencia_aberta", False):  # janela modal: so uma por vez

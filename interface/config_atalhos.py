@@ -35,7 +35,7 @@ class CapturaAtalho(tk.Toplevel):
                  background=tema.PALETA["superficie"], foreground=tema.PALETA["texto"],
                  relief="solid", borderwidth=1).pack(pady=8)
         self.var_aviso = tk.StringVar()
-        ttk.Label(corpo, textvariable=self.var_aviso, foreground="#B91C1C", wraplength=380,
+        ttk.Label(corpo, textvariable=self.var_aviso, foreground=tema.PALETA["perigo"], wraplength=380,
                   justify="left").pack(anchor="w")
         ttk.Label(corpo, text="Esc cancela. Para tirar o atalho, use \"Sem atalho\" na tela anterior.",
                   foreground=tema.PALETA["suave"], wraplength=380).pack(anchor="w", pady=(8, 10))
